@@ -46,13 +46,29 @@ class CatalogQueryTest(ServiceTestCase):
 
     def test_sort(self) -> None:
         ascending = self.container.catalog.search_dishes(sort="price_asc")
-        prices = [dish.price.cents for dish in ascending]
-        self.assertEqual(prices, sorted(prices))
+        self.assertEqual([dish.dish_id for dish in ascending], ["d1", "d4", "d2"])
         descending = self.container.catalog.search_dishes(sort="price_desc")
-        prices = [dish.price.cents for dish in descending]
-        self.assertEqual(prices, sorted(prices, reverse=True))
+        self.assertEqual([dish.dish_id for dish in descending], ["d4", "d1", "d2"])
         sales = self.container.catalog.search_dishes(sort="sales")
         self.assertEqual(sales[0].dish_id, "d1")
+
+    def test_sold_out_dishes_sorted_last(self) -> None:
+        for sort in ("default", "price_asc", "price_desc", "sales"):
+            dishes = self.container.catalog.search_dishes(sort=sort)
+            self.assertEqual(dishes[-1].dish_id, "d2", sort)
+            self.assertTrue(all(not dish.sold_out for dish in dishes[:-1]), sort)
+
+    def test_store_list_puts_unavailable_stores_last(self) -> None:
+        self.container.db.execute(
+            "UPDATE stores SET sales = 999 WHERE store_id = 's2'"
+        )
+        for status in (BusinessStatus.SUSPENDED, BusinessStatus.CLOSED):
+            self.container.stores.update_status("s2", status)
+            stores = self.container.catalog.list_stores()
+            self.assertEqual([store.store_id for store in stores], ["s1", "s2"])
+        self.container.stores.update_status("s2", BusinessStatus.OPEN)
+        stores = self.container.catalog.list_stores()
+        self.assertEqual([store.store_id for store in stores], ["s2", "s1"])
 
     def test_availability(self) -> None:
         self.assertTrue(self.container.catalog.get_dish("d1").is_available)

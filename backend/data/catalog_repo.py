@@ -47,7 +47,9 @@ class StoreRepository:
             params.append(status.value)
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         rows = self.db.query_all(
-            f"SELECT * FROM stores {where} ORDER BY sales DESC, name", params
+            f"SELECT * FROM stores {where} "
+            "ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, sales DESC, name",
+            [*params, BusinessStatus.OPEN.value],
         )
         return [row_to_store(row) for row in rows]
 
@@ -250,7 +252,10 @@ class DishRepository:
             "sales": "d.sales DESC, d.name",
             "default": "s.sales DESC, c.sort_order, d.sales DESC",
         }.get(sort, "s.sales DESC, c.sort_order, d.sales DESC")
-        rows = self.db.query_all(f"{_DISH_SELECT} {where} ORDER BY {order_by}", params)
+        # 售罄菜品统一排在最后，避免不可售菜品占据首屏
+        rows = self.db.query_all(
+            f"{_DISH_SELECT} {where} ORDER BY d.sold_out ASC, {order_by}", params
+        )
         return [row_to_dish(row) for row in rows]
 
     def list_by_store(
