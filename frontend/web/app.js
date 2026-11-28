@@ -772,7 +772,7 @@ async function loadCustomerMenu() {
   setMain(`
     <div class="page">
       <div class="page-head">
-        <div><h1 class="page-title">选择商家</h1><p class="page-sub">共 ${stores.length} 家店铺，点进店铺后再挑选菜品</p></div>
+        <div><h1 class="page-title">选择商家</h1></div>
       </div>
       <form class="toolbar" data-form="store-filter">
         <span class="toolbar-label">搜索商家</span>
@@ -855,7 +855,6 @@ async function loadCustomerStore(storeId) {
         <button class="btn btn-primary" type="submit">查询</button>
         <button class="btn" type="button" data-action="reset-menu">重置</button>
       </form>
-      <p class="page-sub">共 ${dishes.length} 道菜品</p>
       <div class="grid grid-3">${cards}</div>
     </div>`);
 }
@@ -941,7 +940,7 @@ async function loadCustomerCart() {
   setMain(`
     <div class="page">
       <div class="page-head">
-        <div><h1 class="page-title">购物车与下单</h1><p class="page-sub">选好收货地址，确认金额后提交订单</p></div>
+        <div><h1 class="page-title">购物车与下单</h1></div>
         <div class="page-actions"><button class="btn" data-action="new-address">新增地址</button></div>
       </div>
       <div class="cart-layout">
@@ -1017,7 +1016,7 @@ async function loadCustomerOrders() {
     </tr>`).join('') : `<tr><td colspan="8" class="table-empty">没有符合条件的订单</td></tr>`;
   setMain(`
     <div class="page">
-      <div class="page-head"><div><h1 class="page-title">我的订单</h1><p class="page-sub">共 ${orders.length} 条订单</p></div></div>
+      <div class="page-head"><div><h1 class="page-title">我的订单</h1></div></div>
       <form class="toolbar" data-form="customer-orders-filter">
         <input class="input" name="keyword" placeholder="订单号 / 店铺" value="${escapeHtml(state.customerOrders.keyword)}">
         <select class="select" name="status">${statusOptions}</select>
@@ -1087,7 +1086,7 @@ async function loadMerchantStore() {
   setMain(`
     <div class="page">
       <div class="page-head">
-        <div><h1 class="page-title">店铺信息</h1><p class="page-sub">${escapeHtml(store.name)} · 累计销量 ${store.sales} · 违规 ${store.violation_count} 次</p></div>
+        <div><h1 class="page-title">店铺信息</h1></div>
       </div>
       <div class="grid grid-2">
         <form class="card card-pad" data-form="store-save" data-store="${escapeHtml(store.store_id)}">
@@ -1148,7 +1147,7 @@ async function loadMerchantDishes() {
   setMain(`
     <div class="page">
       <div class="page-head">
-        <div><h1 class="page-title">菜品管理</h1><p class="page-sub">${escapeHtml(store.name)} · 共 ${dishes.length} 道菜</p></div>
+        <div><h1 class="page-title">菜品管理</h1></div>
         <div class="page-actions"><button class="btn btn-primary" data-action="dish-new">新增菜品</button></div>
       </div>
       <div class="table-wrap"><table>
@@ -1194,7 +1193,7 @@ async function loadMerchantOrders() {
     </tr>`).join('') : `<tr><td colspan="8" class="table-empty">没有符合条件的订单</td></tr>`;
   setMain(`
     <div class="page">
-      <div class="page-head"><div><h1 class="page-title">订单处理</h1><p class="page-sub">${escapeHtml(store.name)} · 当前列表 ${orders.length} 条</p></div></div>
+      <div class="page-head"><div><h1 class="page-title">订单处理</h1></div></div>
       <div class="grid grid-4 mb-12">${countItems}</div>
       <form class="toolbar" data-form="merchant-orders-filter">
         <input class="input" name="keyword" placeholder="订单号 / 收货人" value="${escapeHtml(state.merchantOrders.keyword)}">
@@ -1239,13 +1238,12 @@ async function loadCourierHall() {
     : '';
   setMain(`
     <div class="page">
-      <div class="page-head"><div><h1 class="page-title">抢单大厅</h1><p class="page-sub">仅展示已出餐订单，先到先得</p></div></div>
+      <div class="page-head"><div><h1 class="page-title">抢单大厅</h1></div></div>
       ${busyNotice}
       <form class="toolbar" data-form="hall-filter">
         <span class="toolbar-label">区域</span><select class="select" name="area">${areaOptions}</select>
         <span class="toolbar-label">排序</span><select class="select" name="sort">${sortOptions}</select>
         <button class="btn btn-primary" type="submit">刷新</button>
-        <span class="muted right">开放抢单 ${board.length} 单</span>
       </form>
       <div class="task-grid">${cards}</div>
     </div>`);
@@ -1275,7 +1273,7 @@ async function loadCourierTasks() {
   }).join('') : emptyHtml('还没有配送任务', '去抢单大厅看看');
   setMain(`
     <div class="page">
-      <div class="page-head"><div><h1 class="page-title">我的配送任务</h1><p class="page-sub">共 ${tasks.length} 条任务</p></div></div>
+      <div class="page-head"><div><h1 class="page-title">我的配送任务</h1></div></div>
       <form class="toolbar" data-form="task-filter"><span class="toolbar-label">状态</span><select class="select" name="status">${statusOptions}</select><button class="btn btn-primary" type="submit">筛选</button></form>
       <div class="task-grid">${cards}</div>
     </div>`);
