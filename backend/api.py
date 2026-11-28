@@ -1,0 +1,345 @@
+"""后端 JSON-RPC 接口。
+
+前端只通过 HTTP 调用这里暴露的白名单方法，不直接访问数据库或服务对象。
+参数中的当前登录用户由后端根据令牌注入，避免客户端伪造身份。
+"""
+
+from __future__ import annotations
+
+import inspect
+import secrets
+import threading
+from typing import Any
+
+from backend.services.container import ServiceContainer
+from shared.domain.enums import UserRole
+from shared.domain.exceptions import (
+    AuthenticationError,
+    ConcurrentUpdateError,
+    DomainError,
+    InvalidTransitionError,
+    NotFoundError,
+    PaymentError,
+    PermissionDeniedError,
+    ValidationError,
+)
+from shared.domain.models import User
+from shared.wire import decode, encode
+
+AUTH_USER = object()
+
+_SERVICES = ("auth", "account", "catalog", "cart", "order", "delivery", "admin", "stats")
+_REPOSITORIES = ("users", "dishes", "orders")
+
+_SERVICE_METHODS = {
+    "auth": {"change_password"},
+    "account": {
+        "list_addresses",
+        "get",
+        "default_address",
+        "add_address",
+        "update_address",
+        "delete_address",
+        "set_default",
+    },
+    "catalog": {
+        "list_stores",
+        "get_store",
+        "list_categories",
+        "search_dishes",
+        "get_dish",
+        "merchant_store",
+        "get_owned_store",
+        "update_store",
+        "set_business_status",
+        "list_ranges",
+        "add_range",
+        "delete_range",
+        "create_category",
+        "list_merchant_dishes",
+        "save_dish",
+        "set_dish_shelf",
+        "set_dish_sold_out",
+        "set_dish_stock",
+        "list_couriers",
+    },
+    "cart": {
+        "list_carts",
+        "get_cart",
+        "lines",
+        "add_dish",
+        "set_quantity",
+        "remove_item",
+        "clear",
+        "quote",
+    },
+    "order": {
+        "place_order",
+        "pay_order",
+        "accept_order",
+        "reject_order",
+        "mark_ready",
+        "cancel_order",
+        "timeout_unaccepted_orders",
+        "get_detail",
+        "list_customer_orders",
+        "list_store_orders",
+        "search_orders",
+        "list_status_changes",
+        "counts_for_store",
+    },
+    "delivery": {
+        "board",
+        "my_tasks",
+        "grab",
+        "accept_assignment",
+        "pickup",
+        "deliver",
+        "fail",
+        "list_areas",
+        "open_count",
+    },
+    "admin": {
+        "list_stores",
+        "list_dishes",
+        "supervise_store",
+        "supervise_dish",
+        "list_logs",
+    },
+    "stats": {"summary", "default_range"},
+}
+_REPOSITORY_METHODS = {
+    "users": {"get"},
+    "dishes": {"count_by_store"},
+    "orders": {"count_items"},
+}
+
+_USER_ARG_NAMES = {"customer", "merchant", "operator", "viewer", "courier", "admin"}
+_ID_ARG_NAMES = {"customer_id", "merchant_id"}
+
+_CATALOG_MERCHANT_METHODS = {
+    "merchant_store",
+    "get_owned_store",
+    "update_store",
+    "set_business_status",
+    "add_range",
+    "delete_range",
+    "create_category",
+    "list_merchant_dishes",
+    "save_dish",
+    "set_dish_shelf",
+    "set_dish_sold_out",
+    "set_dish_stock",
+}
+_CATALOG_STAFF_METHODS = {"list_couriers"}
+
+
+class ApiError(Exception):
+    """携带 HTTP 状态码的接口异常。"""
+
+    def __init__(self, status: int, error_type: str, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.error_type = error_type
+        self.message = message
+
+
+class RpcRouter:
+    """处理登录、认证与白名单 RPC。"""
+
+    def __init__(self, container: ServiceContainer) -> None:
+        self.container = container
+        self._tokens: dict[str, str] = {}
+        self._lock = threading.Lock()
+        self._services = {name: getattr(container, name) for name in _SERVICES}
+        self._repositories = {name: getattr(container, name) for name in _REPOSITORIES}
+
+    # ---------- HTTP 入口 ----------
+
+    def handle(
+        self,
+        method: str,
+        path: str,
+        headers: dict[str, str],
+        payload: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        """返回统一结构的 JSON 响应。"""
+        if method == "GET" and path == "/api/health":
+            return {"status": "ok"}
+        if method == "POST" and path == "/api/login":
+            return self._login(payload or {})
+        if method == "POST" and path == "/api/logout":
+            self._logout(headers)
+            return {"status": "ok"}
+        if method == "POST" and path == "/api/rpc":
+            return self._rpc(headers, payload or {})
+        raise ApiError(404, "NotFoundError", "接口不存在")
+
+    # ---------- 登录会话 ----------
+
+    def _login(self, payload: dict[str, Any]) -> dict[str, Any]:
+        account = str(payload.get("account", "")).strip()
+        password = str(payload.get("password", ""))
+        role_value = str(payload.get("role", ""))
+        try:
+            role = UserRole.from_value(role_value)
+        except ValueError as exc:
+            raise ApiError(400, "ValidationError", "请选择有效的登录角色") from exc
+        try:
+            with self._lock:
+                user = self.container.auth.login(account, password, role)
+                token = secrets.token_urlsafe(32)
+                self._tokens[token] = user.user_id
+        except DomainError as exc:
+            raise _api_error(exc) from exc
+        return {"token": token, "user": encode(user)}
+
+    def _logout(self, headers: dict[str, str]) -> None:
+        token = _bearer_token(headers)
+        if not token:
+            return
+        with self._lock:
+            self._tokens.pop(token, None)
+
+    def _user_for_headers(self, headers: dict[str, str]) -> User:
+        token = _bearer_token(headers)
+        if not token:
+            raise ApiError(401, "AuthenticationError", "请先登录")
+        with self._lock:
+            user_id = self._tokens.get(token)
+            if user_id is None:
+                raise ApiError(401, "AuthenticationError", "登录状态已失效，请重新登录")
+            user = self.container.users.get(user_id)
+        if user is None:
+            raise ApiError(401, "AuthenticationError", "登录账号不存在")
+        return user
+
+    # ---------- RPC ----------
+
+    def _rpc(self, headers: dict[str, str], payload: dict[str, Any]) -> dict[str, Any]:
+        user = self._user_for_headers(headers)
+        service_name = str(payload.get("service", ""))
+        method_name = str(payload.get("method", ""))
+        if service_name not in self._services and service_name not in self._repositories:
+            raise ApiError(404, "NotFoundError", "未知服务")
+        allowed = _REPOSITORY_METHODS if service_name in self._repositories else _SERVICE_METHODS
+        if method_name not in allowed.get(service_name, set()):
+            raise ApiError(403, "PermissionDeniedError", "该方法未对客户端开放")
+        target = self._services.get(service_name) or self._repositories.get(service_name)
+        if method_name.startswith("_"):
+            raise ApiError(403, "PermissionDeniedError", "该方法不允许远程调用")
+        method = getattr(target, method_name, None)
+        if not callable(method):
+            raise ApiError(404, "NotFoundError", "未知方法")
+        self._check_role(service_name, method_name, user)
+        args = _decode_value(payload.get("args", []), user)
+        kwargs = _decode_value(payload.get("kwargs", {}), user)
+        args, kwargs = self._inject_identity(method, args, kwargs, user)
+        try:
+            with self._lock:
+                result = method(*args, **kwargs)
+        except DomainError as exc:
+            raise _api_error(exc) from exc
+        except Exception as exc:  # pragma: no cover - 防御性兜底
+            raise ApiError(500, "ServerError", f"服务器内部错误：{exc}") from exc
+        return {"result": encode(result)}
+
+    def _check_role(self, service_name: str, method_name: str, user: User) -> None:
+        role = user.role
+        if service_name in ("account", "cart"):
+            require = role is UserRole.CUSTOMER
+        elif service_name == "admin":
+            require = role is UserRole.ADMIN
+        elif service_name == "delivery":
+            require = role is UserRole.COURIER
+        elif service_name == "stats":
+            require = method_name == "default_range" or role is UserRole.ADMIN
+        elif service_name == "users":
+            require = role is UserRole.ADMIN
+        elif service_name == "dishes":
+            require = role in (UserRole.MERCHANT, UserRole.ADMIN)
+        elif service_name == "catalog":
+            if method_name in _CATALOG_MERCHANT_METHODS:
+                require = role is UserRole.MERCHANT
+            elif method_name in _CATALOG_STAFF_METHODS:
+                require = role in (UserRole.MERCHANT, UserRole.ADMIN)
+            else:
+                require = True
+        elif service_name == "order":
+            require = True  # 具体权限由 OrderService 校验
+        elif service_name == "auth":
+            require = True
+        else:
+            require = True
+        if not require:
+            raise ApiError(403, "PermissionDeniedError", "当前角色无权调用该接口")
+
+    @staticmethod
+    def _inject_identity(
+        method: Any,
+        args: list[Any],
+        kwargs: dict[str, Any],
+        user: User,
+    ) -> tuple[list[Any], dict[str, Any]]:
+        """把客户端传来的用户占位符替换为真实登录用户。"""
+        args = [_replace_auth_user(item, user) for item in args]
+        kwargs = {key: _replace_auth_user(item, user) for key, item in kwargs.items()}
+        parameters = [
+            item
+            for item in inspect.signature(method).parameters.values()
+            if item.kind
+            in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+        ]
+        for index, parameter in enumerate(parameters):
+            if parameter.name not in _ID_ARG_NAMES:
+                continue
+            if index < len(args):
+                args[index] = user.user_id
+            elif parameter.name in kwargs:
+                kwargs[parameter.name] = user.user_id
+        if parameters and parameters[0].name in _USER_ARG_NAMES and not args:
+            args.insert(0, user)
+        return args, kwargs
+
+
+def _bearer_token(headers: dict[str, str]) -> str:
+    for key, value in headers.items():
+        if key.lower() == "authorization" and value.startswith("Bearer "):
+            return value[7:].strip()
+    return ""
+
+
+def _decode_value(value: Any, user: User) -> Any:
+    if isinstance(value, list):
+        return [_decode_value(item, user) for item in value]
+    if isinstance(value, dict):
+        if value.get("__user__") is True:
+            return AUTH_USER
+        return decode(value)
+    return value
+
+
+def _replace_auth_user(value: Any, user: User) -> Any:
+    if value is AUTH_USER:
+        return user
+    if isinstance(value, list):
+        return [_replace_auth_user(item, user) for item in value]
+    if isinstance(value, dict):
+        return {key: _replace_auth_user(item, user) for key, item in value.items()}
+    return value
+
+
+def _api_error(error: DomainError) -> ApiError:
+    if isinstance(error, PermissionDeniedError):
+        return ApiError(403, type(error).__name__, str(error))
+    if isinstance(error, NotFoundError):
+        return ApiError(404, type(error).__name__, str(error))
+    if isinstance(error, (ConcurrentUpdateError, InvalidTransitionError)):
+        return ApiError(409, type(error).__name__, str(error))
+    if isinstance(error, ValidationError):
+        return ApiError(400, type(error).__name__, str(error))
+    if isinstance(error, (AuthenticationError,)):
+        return ApiError(401, type(error).__name__, str(error))
+    if isinstance(error, PaymentError):
+        return ApiError(400, type(error).__name__, str(error))
+    return ApiError(400, type(error).__name__, str(error))

@@ -1,0 +1,32 @@
+[MAIN]
+jobs = 0
+fail-under = 9.0
+
+[FORMAT]
+max-line-length = 140
+
+[MESSAGES CONTROL]
+# 说明：
+# 1. 仓储层与 UI 组件的简单方法很多，逐一补 docstring 收益很低；
+# 2. GUI 边界统一捕获 Exception 并转换为提示，属于有意设计；
+# 3. 服务/容器天然需要较多依赖与局部变量，这是分层装配的代价；
+# 4. 测试夹具使用 setUp/tearDown 管理临时目录，便于断言失败时保留现场。
+disable =
+    missing-function-docstring,
+    missing-class-docstring,
+    duplicate-code,
+    too-many-arguments,
+    too-many-positional-arguments,
+    too-many-instance-attributes,
+    too-many-public-methods,
+    too-many-ancestors,
+    too-many-locals,
+    too-many-branches,
+    too-many-statements,
+    consider-using-with,
+    broad-exception-caught,
+    too-few-public-methods,
+    too-many-return-statements
+
+[REPORTS]
+score = yes

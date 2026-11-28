@@ -1,0 +1,232 @@
+"""店铺与菜品目录测试。"""
+
+from __future__ import annotations
+
+import unittest
+
+from shared.domain.enums import BusinessStatus, ShelfStatus
+from shared.domain.exceptions import (
+    NotFoundError,
+    PermissionDeniedError,
+    ValidationError,
+)
+from shared.domain.money import Money
+from tests.base import ServiceTestCase
+
+
+class CatalogQueryTest(ServiceTestCase):
+    def test_search_only_on_shelf_by_default(self) -> None:
+        dishes = self.container.catalog.search_dishes()
+        ids = {dish.dish_id for dish in dishes}
+        self.assertIn("d1", ids)
+        self.assertIn("d2", ids)  # 售罄但仍上架，需要展示给顾客
+        self.assertNotIn("d3", ids)  # 已下架
+        self.assertIn("d4", ids)
+
+    def test_search_include_off_shelf(self) -> None:
+        dishes = self.container.dishes.search(include_off_shelf=True)
+        self.assertIn("d3", {dish.dish_id for dish in dishes})
+
+    def test_search_keyword_and_category(self) -> None:
+        by_name = self.container.catalog.search_dishes("牛肉")
+        self.assertEqual([dish.dish_id for dish in by_name], ["d1"])
+        by_store = self.container.catalog.search_dishes("一面之缘")
+        self.assertEqual([dish.dish_id for dish in by_store], ["d4"])
+        by_category = self.container.catalog.search_dishes(category_id="c1")
+        self.assertEqual([dish.dish_id for dish in by_category], ["d1"])
+
+    def test_sort(self) -> None:
+        ascending = self.container.catalog.search_dishes(sort="price_asc")
+        prices = [dish.price.cents for dish in ascending]
+        self.assertEqual(prices, sorted(prices))
+        descending = self.container.catalog.search_dishes(sort="price_desc")
+        prices = [dish.price.cents for dish in descending]
+        self.assertEqual(prices, sorted(prices, reverse=True))
+        sales = self.container.catalog.search_dishes(sort="sales")
+        self.assertEqual(sales[0].dish_id, "d1")
+
+    def test_availability(self) -> None:
+        self.assertTrue(self.container.catalog.get_dish("d1").is_available)
+        self.assertFalse(self.container.catalog.get_dish("d2").is_available)
+        self.assertFalse(self.container.catalog.get_dish("d3").is_available)
+        self.assertEqual(self.container.catalog.get_dish("d2").availability_text, "售罄")
+        self.assertEqual(self.container.catalog.get_dish("d3").availability_text, "已下架")
+
+    def test_get_missing_dish(self) -> None:
+        with self.assertRaises(NotFoundError):
+            self.container.catalog.get_dish("missing")
+
+    def test_list_stores_and_categories(self) -> None:
+        stores = self.container.catalog.list_stores()
+        self.assertEqual(len(stores), 2)
+        self.assertEqual(len(self.container.catalog.list_stores("一面")), 1)
+        categories = self.container.catalog.list_categories("s1")
+        self.assertEqual({item.name for item in categories}, {"主食", "饮品"})
+
+
+class StoreMaintenanceTest(ServiceTestCase):
+    def test_update_store(self) -> None:
+        store = self.container.catalog.update_store(
+            self.merchant,
+            "s1",
+            "新店名",
+            "09:00-23:00",
+            "010-1",
+            "朝阳区新地址",
+            "朝阳区",
+            116.4,
+            39.9,
+            "新简介",
+        )
+        self.assertEqual(store.name, "新店名")
+        self.assertEqual(store.business_hours, "09:00-23:00")
+
+    def test_update_store_permission(self) -> None:
+        with self.assertRaises(PermissionDeniedError):
+            self.container.catalog.update_store(
+                self.merchant2, "s1", "x", "", "", "x", "朝阳区", 0, 0, ""
+            )
+
+    def test_update_store_validation(self) -> None:
+        with self.assertRaises(ValidationError):
+            self.container.catalog.update_store(
+                self.merchant, "s1", "", "", "", "x", "朝阳区", 0, 0, ""
+            )
+
+    def test_set_business_status(self) -> None:
+        self.container.catalog.set_business_status(
+            self.merchant, "s1", BusinessStatus.SUSPENDED
+        )
+        self.assertEqual(
+            self.container.catalog.get_store("s1").status, BusinessStatus.SUSPENDED
+        )
+        with self.assertRaises(PermissionDeniedError):
+            self.container.catalog.set_business_status(
+                self.merchant2, "s1", BusinessStatus.OPEN
+            )
+
+    def test_ranges(self) -> None:
+        ranges = self.container.catalog.list_ranges("s1")
+        self.assertEqual(len(ranges), 1)
+        new_range = self.container.catalog.add_range(
+            self.merchant, "s1", "海淀区", "中关村片区", 8
+        )
+        self.assertEqual(new_range.max_distance_km, 8)
+        self.container.catalog.delete_range(
+            self.merchant, "s1", new_range.range_id
+        )
+        self.assertEqual(len(self.container.catalog.list_ranges("s1")), 1)
+
+    def test_range_validation(self) -> None:
+        with self.assertRaises(ValidationError):
+            self.container.catalog.add_range(self.merchant, "s1", "", "x", 5)
+        with self.assertRaises(ValidationError):
+            self.container.catalog.add_range(self.merchant, "s1", "朝阳区", "x", 0)
+        with self.assertRaises(ValidationError):
+            self.container.catalog.add_range(self.merchant, "s1", "朝阳区", "x", 51)
+        with self.assertRaises(PermissionDeniedError):
+            self.container.catalog.add_range(self.merchant2, "s1", "朝阳区", "x", 5)
+
+
+class DishMaintenanceTest(ServiceTestCase):
+    def test_create_and_update_dish(self) -> None:
+        dish = self.container.catalog.save_dish(
+            self.merchant,
+            "s1",
+            "c1",
+            "新菜品",
+            Money.from_yuan("19.90"),
+            12,
+            "描述",
+            ShelfStatus.ON_SHELF,
+        )
+        self.assertEqual(dish.price.cents, 1990)
+        updated = self.container.catalog.save_dish(
+            self.merchant,
+            "s1",
+            "c1",
+            "改名菜品",
+            Money.from_yuan("20.00"),
+            0,
+            "新描述",
+            ShelfStatus.OFF_SHELF,
+            dish.dish_id,
+        )
+        self.assertEqual(updated.name, "改名菜品")
+        self.assertTrue(updated.sold_out)
+        self.assertEqual(updated.shelf_status, ShelfStatus.OFF_SHELF)
+
+    def test_create_dish_validation(self) -> None:
+        with self.assertRaises(ValidationError):
+            self.container.catalog.save_dish(
+                self.merchant, "s1", "c1", "", Money.from_yuan("1"), 1, "", ShelfStatus.ON_SHELF
+            )
+        with self.assertRaises(ValidationError):
+            self.container.catalog.save_dish(
+                self.merchant, "s1", "c1", "x", Money.from_yuan("0"), 1, "", ShelfStatus.ON_SHELF
+            )
+        with self.assertRaises(ValidationError):
+            self.container.catalog.save_dish(
+                self.merchant, "s1", "c1", "x", Money.from_yuan("1"), -1, "", ShelfStatus.ON_SHELF
+            )
+        with self.assertRaises(ValidationError):
+            self.container.catalog.save_dish(
+                self.merchant, "s1", "c3", "x", Money.from_yuan("1"), 1, "", ShelfStatus.ON_SHELF
+            )
+        with self.assertRaises(PermissionDeniedError):
+            self.container.catalog.save_dish(
+                self.merchant2, "s1", "c1", "x", Money.from_yuan("1"), 1, "", ShelfStatus.ON_SHELF
+            )
+
+    def test_edit_other_store_dish(self) -> None:
+        with self.assertRaises(NotFoundError):
+            self.container.catalog.save_dish(
+                self.merchant,
+                "s1",
+                "c1",
+                "x",
+                Money.from_yuan("1"),
+                1,
+                "",
+                ShelfStatus.ON_SHELF,
+                "d4",
+            )
+
+    def test_shelf_and_sold_out_and_stock(self) -> None:
+        self.container.catalog.set_dish_shelf(
+            self.merchant, "d1", ShelfStatus.OFF_SHELF
+        )
+        self.assertEqual(
+            self.container.catalog.get_dish("d1").shelf_status, ShelfStatus.OFF_SHELF
+        )
+        self.container.catalog.set_dish_sold_out(self.merchant, "d1", True)
+        self.assertTrue(self.container.catalog.get_dish("d1").sold_out)
+        self.container.catalog.set_dish_stock(self.merchant, "d1", 0)
+        self.assertTrue(self.container.catalog.get_dish("d1").sold_out)
+        self.container.catalog.set_dish_stock(self.merchant, "d1", 7)
+        self.assertFalse(self.container.catalog.get_dish("d1").sold_out)
+        with self.assertRaises(ValidationError):
+            self.container.catalog.set_dish_stock(self.merchant, "d1", -1)
+
+    def test_list_merchant_dishes(self) -> None:
+        dishes = self.container.catalog.list_merchant_dishes(
+            self.merchant.user_id, "s1"
+        )
+        self.assertEqual(len(dishes), 3)
+        filtered = self.container.catalog.list_merchant_dishes(
+            self.merchant.user_id, "s1", shelf_status=ShelfStatus.OFF_SHELF
+        )
+        self.assertEqual([item.dish_id for item in filtered], ["d3"])
+        with self.assertRaises(PermissionDeniedError):
+            self.container.catalog.list_merchant_dishes(
+                self.merchant2.user_id, "s1"
+            )
+
+    def test_list_couriers(self) -> None:
+        couriers = self.container.catalog.list_couriers()
+        self.assertEqual(len(couriers), 2)
+        self.assertTrue(all(item.role.value == "配送人员" for item in couriers))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.log
+
+# 本地 SQLite 数据库与运行时文件，首次启动会自动创建并写入演示数据
+data/*.db
+data/*.db-shm
+data/*.db-wal
+!data/.gitkeep
