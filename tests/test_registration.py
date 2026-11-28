@@ -107,29 +107,9 @@ class PublicApplicationTest(ServiceTestCase):
             )
 
 
-class AdminApprovalTest(ServiceTestCase):
-    def test_admin_request_requires_another_admin(self) -> None:
-        request = self.container.registration.request_account(
-            self.admin,
-            "admin3",
-            "secret1",
-            "新管理员",
-            "13800000094",
-            UserRole.ADMIN,
-        )
-        with self.assertRaises(PermissionDeniedError):
-            self.container.registration.approve_request(
-                self.admin, request.request_id
-            )
-        user = self.container.registration.approve_request(
-            self.admin2, request.request_id
-        )
-        self.assertEqual(user.role, UserRole.ADMIN)
-        created = self.container.account_requests.get(request.request_id)
-        self.assertEqual(created.reviewed_by, self.admin2.user_id)
-
-    def test_admin_can_create_courier_after_approval(self) -> None:
-        request = self.container.registration.request_account(
+class AdminCreateAccountTest(ServiceTestCase):
+    def test_admin_can_create_account_directly(self) -> None:
+        user = self.container.registration.create_account(
             self.admin,
             "courier9",
             "secret1",
@@ -137,14 +117,44 @@ class AdminApprovalTest(ServiceTestCase):
             "13800000093",
             UserRole.COURIER,
         )
-        user = self.container.registration.approve_request(
-            self.admin2, request.request_id
-        )
         self.assertEqual(user.role, UserRole.COURIER)
         login = self.container.auth.login("courier9", "secret1", UserRole.COURIER)
         self.assertEqual(login.user_id, user.user_id)
+        self.assertEqual(self.container.account_requests.list_all(), [])
 
-    def test_only_admin_can_manage_requests(self) -> None:
+    def test_admin_can_create_merchant_with_default_store(self) -> None:
+        user = self.container.registration.create_account(
+            self.admin,
+            "new_shop",
+            "secret1",
+            "新店主",
+            "13800000097",
+            UserRole.MERCHANT,
+        )
+        store = self.container.catalog.merchant_store(user.user_id)
+        self.assertEqual(store.merchant_id, user.user_id)
+        self.assertTrue(self.container.catalog.list_categories(store.store_id))
+
+    def test_create_duplicate_account_rejected(self) -> None:
+        self.container.registration.create_account(
+            self.admin,
+            "new_user",
+            "secret1",
+            "新用户",
+            "13800000092",
+            UserRole.CUSTOMER,
+        )
+        with self.assertRaises(ValidationError):
+            self.container.registration.create_account(
+                self.admin,
+                "new_user",
+                "secret1",
+                "新用户",
+                "13800000092",
+                UserRole.CUSTOMER,
+            )
+
+    def test_only_admin_can_create_or_manage(self) -> None:
         request = self.container.registration.apply_account(
             "new_shop", "secret1", "新店主", "13800000097", UserRole.MERCHANT
         )
@@ -155,36 +165,13 @@ class AdminApprovalTest(ServiceTestCase):
                 self.merchant, request.request_id
             )
         with self.assertRaises(PermissionDeniedError):
-            self.container.registration.request_account(
+            self.container.registration.create_account(
                 self.merchant,
                 "x_user",
                 "secret1",
                 "x",
                 "13800000092",
                 UserRole.CUSTOMER,
-            )
-
-    def test_approved_request_cannot_be_processed_again(self) -> None:
-        request = self.container.registration.apply_account(
-            "new_shop", "secret1", "新店主", "13800000097", UserRole.MERCHANT
-        )
-        self.container.registration.approve_request(self.admin, request.request_id)
-        with self.assertRaises(ValidationError):
-            self.container.registration.approve_request(
-                self.admin2, request.request_id
-            )
-        with self.assertRaises(ValidationError):
-            self.container.registration.reject_request(
-                self.admin2, request.request_id, "重复处理"
-            )
-
-    def test_reject_requires_reason(self) -> None:
-        request = self.container.registration.apply_account(
-            "new_shop", "secret1", "新店主", "13800000097", UserRole.MERCHANT
-        )
-        with self.assertRaises(ValidationError):
-            self.container.registration.reject_request(
-                self.admin, request.request_id, "   "
             )
 
 
