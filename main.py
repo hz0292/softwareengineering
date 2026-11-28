@@ -1,12 +1,11 @@
-"""程序便捷启动器。
+"""程序便捷启动器（网页端）。
 
 默认先检查后端是否已启动；若未启动，则拉起 ``python -m backend`` 子进程，
-再启动 Tkinter 客户端。使用 ``--web`` 时改为在浏览器中打开网页端。
+然后在默认浏览器中打开 ``http://127.0.0.1:8765/``。
 
 也可以分别启动：
     python -m backend
-    python -m frontend
-    python main.py --web
+    python main.py --no-start-server
 """
 
 from __future__ import annotations
@@ -20,18 +19,16 @@ from pathlib import Path
 
 from backend.services.container import DEFAULT_DB_PATH
 from frontend.api_client import ApiClient
-from frontend.ui.app import Application
-from frontend.ui.theme import enable_high_dpi
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="外卖点餐与配送系统")
+    parser = argparse.ArgumentParser(description="外卖点餐与配送系统（网页端）")
     parser.add_argument(
         "--server",
-        default="http://127.0.0.1:8765",
-        help="后端服务地址",
+        default=None,
+        help="后端服务地址，默认由 --host 与 --port 推导",
     )
     parser.add_argument("--host", default="127.0.0.1", help="后端监听地址")
     parser.add_argument("--port", type=int, default=8765, help="后端监听端口")
@@ -40,12 +37,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--no-start-server",
         action="store_true",
-        help="不自动启动后端，仅启动客户端",
+        help="不自动启动后端，只打开浏览器",
+    )
+    parser.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="只启动后端，不自动打开浏览器",
     )
     parser.add_argument(
         "--web",
         action="store_true",
-        help="启动后端并打开网页端（不启动 Tkinter 客户端）",
+        help="兼容旧参数：现在默认就是网页端，此参数无额外作用",
     )
     return parser.parse_args(argv)
 
@@ -90,9 +92,22 @@ def _start_backend(args: argparse.Namespace) -> tuple[subprocess.Popen, object]:
     return process, log_file
 
 
+def _stop_backend(process: subprocess.Popen, log_file: object | None) -> None:
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+    if log_file is not None:
+        log_file.close()
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    enable_high_dpi()
+    if args.server is None:
+        host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
+        args.server = f"http://{host}:{args.port}"
     backend_process: subprocess.Popen | None = None
     log_file = None
     already_running = _wait_for_backend(args.server, timeout=0.8)
@@ -100,52 +115,30 @@ def main(argv: list[str] | None = None) -> int:
         backend_process, log_file = _start_backend(args)
         if not _wait_for_backend(args.server):
             print("后端启动失败，请查看 data/backend.log", file=sys.stderr)
-            if backend_process.poll() is None:
-                backend_process.terminate()
-                backend_process.wait(timeout=5)
-            if log_file is not None:
-                log_file.close()
+            if backend_process is not None:
+                _stop_backend(backend_process, log_file)
             return 2
     elif not already_running and args.no_start_server:
         print(f"后端未运行：{args.server}", file=sys.stderr)
         return 2
 
-    if args.web:
-        url = args.server.rstrip("/") + "/"
+    url = args.server.rstrip("/") + "/"
+    if not args.no_browser:
         webbrowser.open(url)
         print(f"网页端已打开：{url}", flush=True)
-        if backend_process is not None:
-            print("按 Ctrl+C 停止后端服务。", flush=True)
-            try:
-                backend_process.wait()
-            except KeyboardInterrupt:
-                pass
-            finally:
-                if backend_process.poll() is None:
-                    backend_process.terminate()
-                    try:
-                        backend_process.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        backend_process.kill()
-                if log_file is not None:
-                    log_file.close()
+    else:
+        print(f"后端服务地址：{url}", flush=True)
+
+    if backend_process is None:
         return 0
 
-    client = ApiClient(args.server)
+    print("按 Ctrl+C 停止后端服务。", flush=True)
     try:
-        app = Application(client)
-        app.mainloop()
+        backend_process.wait()
+    except KeyboardInterrupt:
+        pass
     finally:
-        client.close()
-        if backend_process is not None:
-            if backend_process.poll() is None:
-                backend_process.terminate()
-                try:
-                    backend_process.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    backend_process.kill()
-        if log_file is not None:
-            log_file.close()
+        _stop_backend(backend_process, log_file)
     return 0
 
 

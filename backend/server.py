@@ -1,7 +1,7 @@
 """HTTP 服务端入口。
 
 使用标准库 ``http.server`` 提供 JSON 接口，不依赖 Web 框架；
-服务端与 Tkinter 客户端分属两个进程，通过 HTTP 通信。
+后端独立运行，浏览器网页端通过 HTTP + JSON 访问，并托管 ``frontend/web`` 静态资源。
 """
 
 # pylint: disable=invalid-name

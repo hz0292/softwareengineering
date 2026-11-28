@@ -2,21 +2,19 @@
 
 基于实验二 UML 实现的外卖业务系统。程序采用**前后端分离**结构：
 
-- **前端**：同时提供 Tkinter 桌面客户端和浏览器网页端，只负责界面渲染和交互。
+- **前端**：浏览器网页端（HTML / CSS / 原生 JavaScript），只负责界面渲染和交互。
 - **后端**：标准库 HTTP 服务，负责业务规则、权限、事务和 SQLite 数据访问。
 - **共享层**：领域对象、枚举、异常和 JSON 编解码协议。
 
 前后端是两个独立进程，通过 HTTP + JSON 通信；前端不直接访问数据库。
-后端同时托管网页静态资源，因此网页端和桌面端可以共用同一套 API。
+后端同时托管网页静态资源，浏览器打开 `http://127.0.0.1:8765/` 即可使用。
 
 ## 目录结构
 
 ```text
 外卖点餐与配送系统/
 ├── frontend/                前端
-│   ├── api_client.py           HTTP 客户端与远程服务代理
-│   ├── __main__.py             python -m frontend 桌面端入口
-│   ├── ui/                     Tkinter 页面、对话框、主题与组件
+│   ├── api_client.py           Python HTTP 客户端（测试与脚本用）
 │   └── web/                    网页端 HTML / CSS / JavaScript
 ├── backend/                 后端
 │   ├── api.py                  JSON-RPC 路由、登录令牌、角色校验
@@ -30,7 +28,7 @@
 ├── data/                    SQLite 数据库与后端日志
 ├── tests/                   后端单元测试 + 前后端接口测试
 ├── scripts/                 冒烟与联调脚本
-├── main.py                  一键启动器（自动拉起后端 + 客户端）
+├── main.py                  一键启动器（自动拉起后端 + 打开浏览器）
 └── .pylintrc                Pylint 配置
 ```
 
@@ -43,9 +41,16 @@ python main.py
 ```
 
 启动器会先检查 `http://127.0.0.1:8765`，如果后端未运行，则自动启动
-`python -m backend` 子进程，再打开 Tkinter 客户端。关闭客户端时会同时结束后端进程。
+`python -m backend` 子进程，然后在默认浏览器中打开网页端。
+按 `Ctrl+C` 会同时结束后端进程。
 
-### 方式二：分别启动前后端（桌面端）
+只启动后端、不打开浏览器：
+
+```powershell
+python main.py --no-browser
+```
+
+### 方式二：分别启动前后端
 
 终端 1：
 
@@ -53,33 +58,35 @@ python main.py
 python -m backend
 ```
 
-终端 2：
-
-```powershell
-python -m frontend
-```
+终端 2：直接用浏览器访问 `http://127.0.0.1:8765/`。
 
 自定义端口：
 
 ```powershell
-python -m backend --port 9000
-python -m frontend --server http://127.0.0.1:9000
+python main.py --port 9000
 ```
 
-### 方式三：网页端
+或分别启动（后端 9000，前端由浏览器访问）：
 
 ```powershell
-python main.py --web
+python -m backend --port 9000
+python main.py --server http://127.0.0.1:9000 --no-start-server
 ```
 
-会自动启动后端并在默认浏览器中打开 `http://127.0.0.1:8765/`。
-也可以先运行 `python -m backend`，然后手动访问该地址。
+### 方式三：只打开浏览器
+
+后端已经在运行时，可以直接访问：
+
+```text
+http://127.0.0.1:8765/
+```
 
 网页端支持四类角色、菜品浏览、购物车下单、订单跟踪、商家接单出餐、
-骑手抢单配送、管理员监管与统计，与桌面端共用同一套后端 API。
+骑手抢单配送、管理员监管与统计。
 
 顾客点餐采用「先选商家、再选菜品」两级页面：先在商家列表挑选店铺，
-进入店铺后才会看到该店的分类与菜品。
+进入店铺后才会看到该店的分类与菜品。地址栏形如 `#menu` / `#menu/s1`，
+可直接分享或刷新进入指定店铺。
 
 重置演示数据：
 
@@ -108,8 +115,8 @@ python main.py --reset
 
 ### 前端
 
-- `frontend/ui/`：页面、对话框、表格、主题。
-- `frontend/api_client.py`：把服务调用转为 HTTP 请求，并把 JSON 还原为领域对象。
+- `frontend/web/`：单页应用，包含登录、四类角色页面、弹窗和提示。
+- `frontend/api_client.py`：Python 版 HTTP 客户端，供测试和脚本调用后端。
 - 前端不导入 `backend`，不持有数据库连接，不执行事务。
 
 ### 后端
@@ -117,13 +124,13 @@ python main.py --reset
 - `backend/api.py`：登录、令牌认证、白名单 RPC、角色校验。
 - `backend/services/`：订单状态机、库存、支付退款、配送、监管、统计。
 - `backend/data/`：SQLite 仓储、事务、演示数据。
-- 后端不导入 `frontend`，不知道 Tkinter 的存在。
+- 后端不导入 `frontend`，只输出 JSON 并托管静态文件。
 
 ### 共享层
 
-`shared/domain/` 是前后端共同遵守的数据契约。客户端用同一套 dataclass
-接收响应，因此界面代码仍然可以使用 `order.status`、`dish.price.format()`
-这类强类型属性。
+`shared/domain/` 是前后端共同遵守的数据契约。Python 侧用同一套 dataclass
+接收响应，因此测试与脚本仍然可以使用 `order.status`、`dish.price.format()`
+这类强类型属性；浏览器侧直接消费 JSON 字段。
 
 ## HTTP 接口
 
@@ -171,11 +178,11 @@ python -m unittest discover -s tests -v
 - 金额、状态机、认证、目录、购物车、订单、配送、统计、监管、事务
 - HTTP 登录、令牌失效、角色越权、JSON 类型还原、完整下单配送流程
 
-联调与界面冒烟：
+联调冒烟：
 
 ```powershell
 python scripts/api_smoke.py
-python scripts/ui_smoke.py
+python scripts/smoke_flow.py
 ```
 
 代码风格：
@@ -184,12 +191,12 @@ python scripts/ui_smoke.py
 python -m pylint backend frontend shared tests scripts main.py
 ```
 
-当前检查结果：133 个测试通过，Pylint 10.00/10。
+当前检查结果：134 个测试通过，Pylint 10.00/10。
 
 ## 设计说明
 
 - **单机演示定位**：后端默认只监听 `127.0.0.1`，令牌保存在内存中，HTTP 为明文；
   这是课程实验的可运行实现，不应当直接用于生产环境。
-- **标准库优先**：运行时只依赖 Python 标准库；Tkinter 负责桌面界面，SQLite 存储数据。
+- **标准库优先**：运行时只依赖 Python 标准库；浏览器端零依赖，SQLite 存储数据。
 - **事务在服务层**：下单、退款、配送状态回写仍由后端服务在同一个 SQLite 事务内完成。
 - **共享模型不等于共享数据库**：前端只接收 JSON 还原出的只读对象，无法直接读写数据库。

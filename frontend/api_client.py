@@ -1,7 +1,7 @@
-"""前端 HTTP 客户端。
+"""Python 版 HTTP 客户端（测试与脚本使用）。
 
-界面层只依赖这个对象；它把服务调用转成 HTTP 请求，并把响应还原成
-共享领域对象，使 Tkinter 代码不需要感知网络细节。
+它把服务调用转成 HTTP 请求，并把响应还原成共享领域对象，
+使测试代码可以直接断言 ``order.status`` 这类强类型属性。
 """
 
 from __future__ import annotations
