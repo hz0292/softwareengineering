@@ -224,6 +224,8 @@ class OrderService:
             courier = self.users.get(courier_id)
             if courier is None or courier.role is not UserRole.COURIER:
                 raise ValidationError("配送人员不存在")
+            if self.tasks.count_active_by_courier(courier_id) > 0:
+                raise ValidationError("该配送人员还有进行中的订单，请选择其他骑手")
         distance = distance_km(
             store.latitude, store.longitude, order.latitude, order.longitude
         )

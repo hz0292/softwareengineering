@@ -1027,10 +1027,17 @@ async function loadMerchantOrders() {
 /* ------------------------------------------------------------------ */
 
 async function loadCourierHall() {
-  const [areas, board] = await Promise.all([
+  const activeStatuses = [
+    enumArg('DeliveryStatus', '待接单'),
+    enumArg('DeliveryStatus', '待取餐'),
+    enumArg('DeliveryStatus', '配送中'),
+  ];
+  const [areas, board, activeTasks] = await Promise.all([
     rpc('delivery', 'list_areas'),
     rpc('delivery', 'board', [USER, state.hall.area || null, state.hall.sort]),
+    rpc('delivery', 'my_tasks', [USER, activeStatuses]),
   ]);
+  const busy = activeTasks.length > 0;
   const areaOptions = ['', ...areas].map((item) => `<option value="${escapeHtml(item)}" ${selected(state.hall.area, item)}>${item || '全部区域'}</option>`).join('');
   const sortOptions = [['distance', '距离优先'], ['amount', '金额优先'], ['newest', '最新发布']]
     .map(([value, label]) => `<option value="${value}" ${selected(state.hall.sort, value)}>${label}</option>`).join('');
@@ -1039,11 +1046,15 @@ async function loadCourierHall() {
       <div class="task-head"><div><div class="task-title mono">${escapeHtml(item.order.order_no)}</div><div class="muted small">${escapeHtml(item.store.name)}</div></div><div class="price-sm">${money(item.order.total_amount)}</div></div>
       <div class="task-meta">取餐：${escapeHtml(item.store.address)}</div>
       <div class="task-meta">送达：${escapeHtml(item.order.address_snapshot)}</div>
-      <div class="task-actions"><span class="muted small">${Number(item.task.distance_km).toFixed(2)} km · ${item.item_count} 件 · ${formatTime(item.order.created_at)}</span><button class="btn btn-primary btn-sm" data-action="grab-task" data-order="${escapeHtml(item.order.order_no)}">抢单</button></div>
+      <div class="task-actions"><span class="muted small">${Number(item.task.distance_km).toFixed(2)} km · ${item.item_count} 件 · ${formatTime(item.order.created_at)}</span><button class="btn btn-primary btn-sm" data-action="grab-task" data-order="${escapeHtml(item.order.order_no)}" ${busy ? 'disabled' : ''}>抢单</button></div>
     </article>`).join('') : emptyHtml('当前没有开放抢单的订单', '稍后再来看看');
+  const busyNotice = busy
+    ? '<div class="card card-pad mb-12"><strong>你还有进行中的配送任务</strong><p class="muted small">一个骑手同一时间只能接一单，完成当前订单后才能抢新单。</p></div>'
+    : '';
   setMain(`
     <div class="page">
-      <div class="page-head"><div><h1 class="page-title">抢单大厅</h1><p class="page-sub">仅展示已出餐订单，先到先得</p></div></div>
+      <div class="page-head"><div><h1 class="page-title">抢单大厅</h1><p class="page-sub">仅展示已出餐订单，先到先得 · 同一时间只能接一单</p></div></div>
+      ${busyNotice}
       <form class="toolbar" data-form="hall-filter">
         <span class="toolbar-label">区域</span><select class="select" name="area">${areaOptions}</select>
         <span class="toolbar-label">排序</span><select class="select" name="sort">${sortOptions}</select>

@@ -115,6 +115,58 @@ class GrabFlowTest(DeliveryBaseTest):
         self.assertEqual(delivering, [])
 
 
+class SingleActiveTaskTest(DeliveryBaseTest):
+    """一个骑手同一时间只能持有一个进行中的配送任务。"""
+
+    def test_courier_cannot_grab_second_order(self) -> None:
+        first = self.make_ready_order()
+        second = self.make_ready_order()
+        self.container.delivery.grab(self.courier, first.order_no)
+        with self.assertRaises(ValidationError):
+            self.container.delivery.grab(self.courier, second.order_no)
+        # 其他骑手不受影响
+        self.container.delivery.grab(self.courier2, second.order_no)
+
+    def test_courier_can_grab_next_after_completion(self) -> None:
+        first = self.make_ready_order()
+        second = self.make_ready_order()
+        self.container.delivery.grab(self.courier, first.order_no)
+        self.container.delivery.pickup(self.courier, first.order_no)
+        self.container.delivery.deliver(self.courier, first.order_no)
+        self.container.delivery.grab(self.courier, second.order_no)
+        task = self.container.tasks.get_by_order(second.order_no)
+        self.assertEqual(task.courier_id, self.courier.user_id)
+
+    def test_merchant_cannot_assign_busy_courier(self) -> None:
+        first = self.place_default_order()
+        self.container.order.accept_order(self.merchant, first.order_no)
+        self.container.order.mark_ready(
+            self.merchant,
+            first.order_no,
+            AllocationMethod.MERCHANT_ASSIGN,
+            self.courier.user_id,
+        )
+        second = self.place_default_order()
+        self.container.order.accept_order(self.merchant, second.order_no)
+        with self.assertRaises(ValidationError):
+            self.container.order.mark_ready(
+                self.merchant,
+                second.order_no,
+                AllocationMethod.MERCHANT_ASSIGN,
+                self.courier.user_id,
+            )
+        # 完成第一单后可以继续接第二单
+        self.container.delivery.pickup(self.courier, first.order_no)
+        self.container.delivery.deliver(self.courier, first.order_no)
+        task = self.container.order.mark_ready(
+            self.merchant,
+            second.order_no,
+            AllocationMethod.MERCHANT_ASSIGN,
+            self.courier.user_id,
+        )
+        self.assertEqual(task.courier_id, self.courier.user_id)
+
+
 class DeliveryLifecycleTest(DeliveryBaseTest):
     def test_pickup_and_deliver_complete_order(self) -> None:
         order = self.make_ready_order()

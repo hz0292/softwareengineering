@@ -106,8 +106,10 @@ class DeliveryService:
         return result
 
     def grab(self, courier: User, order_no: str) -> None:
-        """抢单：条件更新保证一单一人。"""
+        """抢单：条件更新保证一单一人，且骑手同一时间只能持有一单。"""
         self._require_courier(courier)
+        if self.tasks.count_active_by_courier(courier.user_id) > 0:
+            raise ValidationError("你还有进行中的配送任务，完成当前订单后才能抢新单")
         task = self.tasks.get_by_order(order_no)
         if task is None:
             raise NotFoundError("配送任务不存在")
@@ -135,6 +137,8 @@ class DeliveryService:
             raise PermissionDeniedError("该任务未指派给你")
         if task.status is not DeliveryStatus.PENDING_ACCEPT:
             raise ValidationError("任务当前不需要确认接单")
+        if self.tasks.count_active_by_courier(courier.user_id) > 1:
+            raise ValidationError("你还有进行中的配送任务，完成当前订单后才能接新单")
         with self.db.transaction():
             self.tasks.accept(task.task_id, courier.user_id)
             self.order_service.move_to_pending_pickup(

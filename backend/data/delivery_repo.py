@@ -11,6 +11,13 @@ from backend.data.mappers import datetime_text, row_to_delivery_task
 from shared.domain.enums import AllocationMethod, DeliveryStatus
 from shared.domain.models import DeliveryTask, now
 
+ACTIVE_DELIVERY_STATUSES = (
+    DeliveryStatus.PENDING_ACCEPT,
+    DeliveryStatus.PENDING_PICKUP,
+    DeliveryStatus.DELIVERING,
+)
+"""骑手仍占用中的任务状态；这些状态下的骑手不能接新单。"""
+
 
 class DeliveryTaskRepository:
     """配送任务仓储。"""
@@ -110,6 +117,16 @@ class DeliveryTaskRepository:
             params,
         )
         return [row_to_delivery_task(row) for row in rows]
+
+    def count_active_by_courier(self, courier_id: str) -> int:
+        """统计骑手尚未完成的配送任务数，用于限制同一时间只接一单。"""
+        placeholders = ", ".join("?" for _ in ACTIVE_DELIVERY_STATUSES)
+        value = self.db.scalar(
+            f"SELECT COUNT(*) FROM delivery_tasks "
+            f"WHERE courier_id = ? AND status IN ({placeholders})",
+            (courier_id, *(status.value for status in ACTIVE_DELIVERY_STATUSES)),
+        )
+        return int(value or 0)
 
     def grab(self, task_id: str, courier_id: str) -> bool:
         """原子抢单：只有仍处于待分配且无骑手的任务能更新成功。"""
