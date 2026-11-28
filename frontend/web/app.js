@@ -1317,21 +1317,24 @@ async function loadAdminAccounts() {
   state.adminAccountRequests = requests;
   const pending = requests.filter((item) => item.status === '待审批');
   const reviewed = requests.filter((item) => item.status !== '待审批').slice(0, 12);
-  const roleOptions = ['顾客', '商家', '配送人员', '平台管理员']
-    .map((role) => `<option value="${role}">${role}</option>`).join('');
-  const pendingRows = pending.length ? pending.map((item) => `
+  const pendingRows = pending.length ? pending.map((item) => {
+    const mine = item.source === '管理员创建' && item.requester_id === state.user.user_id;
+    const actions = mine
+      ? '<span class="muted small">等待其他管理员授权</span>'
+      : `<button class="btn btn-sm btn-primary" data-action="account-request-approve" data-id="${escapeHtml(item.request_id)}">通过</button>
+         <button class="btn btn-sm btn-danger" data-action="account-request-reject" data-id="${escapeHtml(item.request_id)}">拒绝</button>`;
+    return `
       <tr>
         <td>${formatTime(item.created_at)}</td>
         <td class="mono">${escapeHtml(item.account)}</td>
         <td>${escapeHtml(item.name)}</td>
         <td>${escapeHtml(item.role)}</td>
-        <td>${escapeHtml(item.phone)}</td>
+        <td>${badge(item.source)}</td>
+        <td>${escapeHtml(item.requester_name || '公开申请')}</td>
         <td>${badge(item.status)}</td>
-        <td>
-          <button class="btn btn-sm btn-primary" data-action="account-request-approve" data-id="${escapeHtml(item.request_id)}">通过</button>
-          <button class="btn btn-sm btn-danger" data-action="account-request-reject" data-id="${escapeHtml(item.request_id)}">拒绝</button>
-        </td>
-      </tr>`).join('') : `<tr><td colspan="7" class="table-empty">没有待审批的入驻申请</td></tr>`;
+        <td>${actions}</td>
+      </tr>`;
+  }).join('') : `<tr><td colspan="8" class="table-empty">没有待审批的申请</td></tr>`;
   const reviewedRows = reviewed.length ? reviewed.map((item) => `
     <tr>
       <td>${formatTime(item.reviewed_at)}</td>
@@ -1343,23 +1346,23 @@ async function loadAdminAccounts() {
     </tr>`).join('') : `<tr><td colspan="6" class="table-empty">还没有已处理的申请</td></tr>`;
   setMain(`
     <div class="page">
-      <div class="page-head"><div><h1 class="page-title">账号管理</h1><p class="page-sub">顾客可自助注册；商家与骑手提交入驻申请；管理员可直接创建账号</p></div></div>
+      <div class="page-head"><div><h1 class="page-title">账号管理</h1><p class="page-sub">顾客可自助注册；商家 / 骑手入驻申请由管理员审批；创建管理员账号需另一位管理员审批</p></div></div>
       <form class="card card-pad mb-12" data-form="account-request-create">
-        <div class="section-title">直接创建账号</div>
-        <p class="muted small">创建后立即生效；商家账号会自动创建一家默认店铺和默认分类。</p>
+        <div class="section-title">申请创建管理员账号</div>
+        <p class="muted small">管理员账号不能自助申请；提交后需另一位平台管理员审批通过才会创建。</p>
         <div class="grid grid-2 mt-12">
-          <div class="form-field"><label>角色</label><select class="select" name="role">${roleOptions}</select></div>
+          <div class="form-field"><label>角色</label><input class="input" value="平台管理员" disabled></div>
           <div class="form-field"><label>账号</label><input class="input" name="account" maxlength="20" pattern="[a-z0-9_]{4,20}" placeholder="4-20 位小写字母、数字或下划线" required></div>
           <div class="form-field"><label>姓名</label><input class="input" name="name" maxlength="20" required></div>
           <div class="form-field"><label>手机号</label><input class="input" name="phone" maxlength="11" pattern="1[0-9]{10}" required></div>
           <div class="form-field"><label>初始密码</label><input class="input" name="password" type="password" minlength="6" maxlength="32" required></div>
         </div>
-        <button class="btn btn-primary" type="submit">创建账号</button>
+        <button class="btn btn-primary" type="submit">提交申请</button>
       </form>
       <div class="card card-pad mb-12">
-        <div class="section-title">待审批入驻申请</div>
+        <div class="section-title">待审批申请</div>
         <div class="table-wrap" style="border:0"><table>
-          <thead><tr><th>提交时间</th><th>账号</th><th>姓名</th><th>角色</th><th>手机号</th><th>状态</th><th>操作</th></tr></thead>
+          <thead><tr><th>提交时间</th><th>账号</th><th>姓名</th><th>角色</th><th>来源</th><th>申请人</th><th>状态</th><th>操作</th></tr></thead>
           <tbody>${pendingRows}</tbody>
         </table></div>
       </div>
@@ -2013,15 +2016,14 @@ const FORMS = {
       toast('密码至少 6 位', 'error');
       return;
     }
-    const user = await rpc('registration', 'create_account', [
+    await rpc('registration', 'request_admin_account', [
       USER,
       String(form.get('account') || '').trim(),
       password,
       String(form.get('name') || '').trim(),
       String(form.get('phone') || '').trim(),
-      enumArg('UserRole', String(form.get('role') || '顾客')),
     ]);
-    toast(`账号 ${user.account} 已创建`, 'success');
+    toast('申请已提交，等待其他管理员授权', 'success');
     await loadAdminAccounts();
   },
   'admin-supervision-filter': async (form) => {

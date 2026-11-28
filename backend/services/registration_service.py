@@ -95,28 +95,26 @@ class RegistrationService:
 
     # ---------- 管理员创建与审批 ----------
 
-    def create_account(
+    def request_admin_account(
         self,
         admin: User,
         account: str,
         password: str,
         name: str,
         phone: str,
-        role: str | UserRole,
-    ) -> User:
-        """平台管理员直接创建账号，立即生效。"""
+    ) -> AccountRequest:
+        """申请创建管理员账号，必须由另一位管理员审批。"""
         self._require_admin(admin)
-        role = self._parse_role(role)
         account, name, phone = self._validate_profile(account, password, name, phone)
-        with self.db.transaction():
-            self._ensure_available(account)
-            user = self._create_user(
-                account, name, phone, role, hash_password(password)
-            )
-            self.audit.log(
-                admin, account, "创建账号", "成功", f"角色：{role.value}"
-            )
-            return user
+        return self._submit_request(
+            account,
+            password,
+            name,
+            phone,
+            UserRole.ADMIN,
+            AccountRequestSource.ADMIN,
+            admin,
+        )
 
     def list_requests(
         self,
@@ -133,9 +131,16 @@ class RegistrationService:
         return self.requests.list_all(parsed)
 
     def approve_request(self, admin: User, request_id: str, note: str = "") -> User:
-        """审批通过公开入驻申请并创建账号。"""
+        """审批通过申请并创建账号；管理员不能审批自己提交的管理员申请。"""
         self._require_admin(admin)
         request = self._get_pending(request_id)
+        if (
+            request.source is AccountRequestSource.ADMIN
+            and request.requester_id == admin.user_id
+        ):
+            raise PermissionDeniedError(
+                "不能审批自己提交的管理员账号申请，请由另一位管理员操作"
+            )
         if self.users.get_by_account(request.account) is not None:
             raise ValidationError("该账号已被注册，无法重复创建")
         with self.db.transaction():

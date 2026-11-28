@@ -110,7 +110,7 @@ _SERVICE_METHODS = {
     "stats": {"summary", "default_range"},
     "registration": {
         "list_requests",
-        "create_account",
+        "request_admin_account",
         "approve_request",
         "reject_request",
     },
