@@ -84,31 +84,6 @@ ul { margin: 0; padding: 0; list-style: none; }
   letter-spacing: -0.02em;
 }
 
-.brand-desc {
-  margin-top: 20px;
-  color: var(--muted);
-  font-size: 16px;
-  line-height: 1.8;
-}
-
-.brand-list { margin-top: 32px; display: grid; gap: 12px; }
-
-.brand-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #454b55;
-}
-
-.brand-item::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--primary);
-  flex: none;
-}
-
 .login-side {
   display: grid;
   place-items: center;
@@ -582,7 +557,5 @@ td .btn + .btn { margin-left: 5px; }
   .role-grid { grid-template-columns: 1fr; }
   .user-chip { display: none; }
   .store-switcher .muted { display: none; }
-  .brand-desc { font-size: 14px; }
-  .brand-list { margin-top: 22px; }
   .page-title { font-size: 23px; }
 }

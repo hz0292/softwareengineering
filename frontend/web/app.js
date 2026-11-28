@@ -441,13 +441,6 @@ function renderLogin() {
           <div class="logo-mark">食</div>
           <div class="eyebrow">外卖 · 一站式履约</div>
           <h1 class="brand-title">外卖点餐<br>与配送系统</h1>
-          <p class="brand-desc">从点餐、出餐到配送与监管，<br>把一单外卖的完整旅程放进一个网页应用。</p>
-          <ul class="brand-list">
-            <li class="brand-item">顾客：浏览菜品、下单支付与订单跟踪</li>
-            <li class="brand-item">商家：接单出餐、菜品维护与配送安排</li>
-            <li class="brand-item">骑手：抢单取餐、送达与异常处理</li>
-            <li class="brand-item">平台：店铺监管、日志审计与经营统计</li>
-          </ul>
         </div>
       </section>
       <section class="login-side">
