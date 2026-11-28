@@ -8,11 +8,12 @@ const SESSION_KEY = 'waimai_web_session';
 const DISH_NAME_MAX = 30;
 const DISH_NAME_MAX_TEXT = '三十';
 const USER = { __user__: true };
+const DEMO_PASSWORD = '123456';
 const DEMO_ACCOUNTS = {
-  '顾客': 'customer1',
-  '商家': 'merchant1',
-  '配送人员': 'courier1',
-  '平台管理员': 'admin',
+  '顾客': ['customer1', 'customer2'],
+  '商家': ['merchant1', 'merchant2', 'merchant3', 'merchant4'],
+  '配送人员': ['courier1', 'courier2'],
+  '平台管理员': ['admin'],
 };
 
 const NAV = {
@@ -446,11 +447,11 @@ function renderLogin() {
             <form id="login-form">
               <div class="form-field">
                 <label for="login-account">账号</label>
-                <input class="input" id="login-account" name="account" autocomplete="username" value="${escapeHtml(DEMO_ACCOUNTS[state.loginRole])}">
+                <input class="input" id="login-account" name="account" autocomplete="username" value="${escapeHtml(DEMO_ACCOUNTS[state.loginRole][0] || '')}">
               </div>
               <div class="form-field">
                 <label for="login-password">密码</label>
-                <input class="input" id="login-password" name="password" type="password" autocomplete="current-password" value="123456">
+                <input class="input" id="login-password" name="password" type="password" autocomplete="current-password" value="${DEMO_PASSWORD}">
               </div>
               <div class="form-field">
                 <label>登录角色</label>
@@ -463,9 +464,15 @@ function renderLogin() {
               <button type="submit" class="btn btn-primary btn-wide">登 录</button>
             </form>
             <div class="demo-box">
-              <strong>演示账号</strong><br>
-              customer1 / merchant1 / courier1 / admin<br>
-              统一密码：123456
+              <strong>演示账号</strong>
+              <p class="demo-tip">点击账号自动填入 · 统一密码 ${DEMO_PASSWORD}</p>
+              ${Object.entries(DEMO_ACCOUNTS).map(([role, accounts]) => `
+                <div class="demo-row">
+                  <span class="demo-role">${escapeHtml(role)}</span>
+                  <div class="demo-accounts">
+                    ${accounts.map((account) => `<button type="button" class="demo-account" data-action="demo-account" data-role="${escapeHtml(role)}" data-account="${escapeHtml(account)}">${escapeHtml(account)}</button>`).join('')}
+                  </div>
+                </div>`).join('')}
             </div>
           </div>
         </div>
@@ -1442,7 +1449,15 @@ const ACTIONS = {
     state.loginRole = data.role;
     document.querySelectorAll('.role-option').forEach((node) => node.classList.toggle('active', node.dataset.role === data.role));
     const account = document.getElementById('login-account');
-    if (account) account.value = DEMO_ACCOUNTS[data.role] || '';
+    if (account) account.value = (DEMO_ACCOUNTS[data.role] || [''])[0];
+  },
+  'demo-account': (data) => {
+    state.loginRole = data.role;
+    document.querySelectorAll('.role-option').forEach((node) => node.classList.toggle('active', node.dataset.role === data.role));
+    const account = document.getElementById('login-account');
+    const password = document.getElementById('login-password');
+    if (account) account.value = data.account;
+    if (password) password.value = DEMO_PASSWORD;
   },
   'logout': async () => { await logout(); },
   'open-store': async (data) => {

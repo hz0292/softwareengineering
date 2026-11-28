@@ -113,9 +113,11 @@ python main.py --reset
 | 角色 | 账号 |
 |---|---|
 | 顾客 | `customer1` / `customer2` |
-| 商家 | `merchant1` / `merchant2` |
+| 商家 | `merchant1` / `merchant2` / `merchant3` / `merchant4` |
 | 骑手 | `courier1` / `courier2` |
 | 管理员 | `admin` |
+
+登录页会列出以上全部账号，点击账号即可自动填入账号、角色与密码。
 
 ## 前后端边界
 
