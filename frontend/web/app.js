@@ -1395,7 +1395,7 @@ async function loadAdminSupervision() {
   const storeOptions = ['<option value="">全部店铺</option>', ...stores.map((store) => `<option value="${escapeHtml(store.store_id)}" ${selected(state.admin.storeId, store.store_id)}>${escapeHtml(store.name)}</option>`)].join('');
   setMain(`
     <div class="page">
-      <div class="page-head"><div><h1 class="page-title">店铺与菜品监管</h1><p class="page-sub">三级处置、菜品上下架与日志留痕</p></div></div>
+      <div class="page-head"><div><h1 class="page-title">店铺与菜品监管</h1></div></div>
       <form class="toolbar" data-form="admin-supervision-filter">
         <span class="toolbar-label">店铺关键词</span><input class="input" name="store_keyword" value="${escapeHtml(state.admin.storeKeyword)}">
         <span class="toolbar-label">菜品关键词</span><input class="input" name="dish_keyword" value="${escapeHtml(state.admin.dishKeyword)}">
@@ -1433,7 +1433,7 @@ async function loadAdminAudit() {
   `).join('') : `<tr><td colspan="6" class="table-empty">没有日志</td></tr>`;
   setMain(`
     <div class="page">
-      <div class="page-head"><div><h1 class="page-title">订单查询与日志</h1><p class="page-sub">全平台订单追溯与操作审计</p></div></div>
+      <div class="page-head"><div><h1 class="page-title">订单查询与日志</h1></div></div>
       <form class="toolbar" data-form="admin-audit-filter">
         <input class="input" name="keyword" placeholder="订单号 / 店铺 / 操作对象" value="${escapeHtml(state.audit.keyword)}">
         <select class="select" name="status">${statusOptions}</select>
@@ -1465,7 +1465,7 @@ async function loadAdminStats() {
   `).join('') : `<tr><td colspan="4" class="table-empty">暂无数据</td></tr>`;
   setMain(`
     <div class="page">
-      <div class="page-head"><div><h1 class="page-title">统计汇总</h1><p class="page-sub">统计口径：有效订单与已支付金额</p></div></div>
+      <div class="page-head"><div><h1 class="page-title">统计汇总</h1></div></div>
       <form class="toolbar" data-form="admin-stats-filter">
         <label class="toolbar-label">统计时间</label><input class="input" type="date" name="from" value="${escapeHtml(state.stats.from)}">
         <label class="toolbar-label">至</label><input class="input" type="date" name="to" value="${escapeHtml(state.stats.to)}">
