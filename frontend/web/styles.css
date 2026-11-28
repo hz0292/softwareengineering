@@ -248,7 +248,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 
 .topbar-title { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
-.topbar-sub { color: var(--muted); font-size: 12px; margin-top: 1px; }
 
 .user-chip {
   background: var(--soft);
@@ -581,7 +580,7 @@ td .btn + .btn { margin-left: 5px; }
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
   .login-card-inner { padding: 30px 24px; }
   .role-grid { grid-template-columns: 1fr; }
-  .topbar-sub, .user-chip { display: none; }
+  .user-chip { display: none; }
   .store-switcher .muted { display: none; }
   .brand-desc { font-size: 14px; }
   .brand-list { margin-top: 22px; }

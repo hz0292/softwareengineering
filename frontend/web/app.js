@@ -680,7 +680,6 @@ function renderShell() {
             <div class="brand-mini-mark">食</div>
             <div>
               <div class="topbar-title">${escapeHtml(ROLE_TITLE[state.user.role] || '外卖系统')}</div>
-              <div class="topbar-sub">${escapeHtml(roleSubtitle())}</div>
             </div>
           </div>
         </div>
@@ -702,16 +701,6 @@ function renderShell() {
   });
   renderCurrentView();
   void refreshStoreSwitcher();
-}
-
-function roleSubtitle() {
-  const map = {
-    '顾客': '浏览菜品、管理购物车并跟踪订单',
-    '商家': '店铺经营、菜品维护与订单处理',
-    '配送人员': '抢单、取餐、送达与异常登记',
-    '平台管理员': '店铺与菜品监管、订单追溯、经营统计',
-  };
-  return map[state.user ? state.user.role : ''] || '';
 }
 
 function parseRoute() {
