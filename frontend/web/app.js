@@ -469,7 +469,6 @@ function renderLogin() {
 function renderLoginPanel() {
   return `
     <h1>欢迎回来</h1>
-    <p class="sub">登录后继续处理今天的订单</p>
     <form id="login-form">
       <div class="form-field">
         <label for="login-account">账号</label>
