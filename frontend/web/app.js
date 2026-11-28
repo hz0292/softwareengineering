@@ -1637,7 +1637,7 @@ async function openReadyOrder(orderNo) {
   openModal(
     `出餐并安排配送 · ${orderNo}`,
     `<div class="form-field"><label>配送方式</label><select class="select" name="method"><option value="抢单">开放抢单</option><option value="商家指派">指派骑手</option></select></div>
-     <div class="form-field"><label>指派骑手（选择“指派骑手”时生效）</label><select class="select" name="courier_id">${couriers.map((courier) => `<option value="${escapeHtml(courier.user_id)}">${escapeHtml(courier.name)}</option>`).join('')}</select></div>
+     <div class="form-field" id="courier-field" style="display:none"><label>指派骑手</label><select class="select" name="courier_id">${couriers.map((courier) => `<option value="${escapeHtml(courier.user_id)}">${escapeHtml(courier.name)}</option>`).join('')}</select></div>
      <p class="muted small">开放抢单会创建待分配任务；指派会直接进入待取餐。</p>`,
     {
       submitText: '确认出餐',
@@ -1655,6 +1655,16 @@ async function openReadyOrder(orderNo) {
       },
     },
   );
+  const methodSelect = document.querySelector('#modal-form select[name="method"]');
+  const courierField = document.getElementById('courier-field');
+  const syncCourierField = () => {
+    if (!methodSelect || !courierField) return;
+    courierField.style.display = methodSelect.value === '抢单' ? 'none' : '';
+  };
+  if (methodSelect) {
+    methodSelect.addEventListener('change', syncCourierField);
+    syncCourierField();
+  }
 }
 
 function openRangeEditor() {
