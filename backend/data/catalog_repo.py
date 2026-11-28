@@ -206,7 +206,7 @@ class CategoryRepository:
 
 
 class DishRepository:
-    """菜品仓储，包含库存的原子扣减与回补。"""
+    """菜品仓储，负责查询、维护与删除。"""
 
     def __init__(self, db: Database) -> None:
         self.db = db
@@ -279,11 +279,12 @@ class DishRepository:
         return [row_to_dish(row) for row in rows]
 
     def add(self, dish: Dish) -> None:
+        # stock 列仅为兼容旧数据库保留，库存功能已移除，新菜品统一写入 0
         self.db.execute(
             """
             INSERT INTO dishes(dish_id, store_id, category_id, name, price_cents,
                                stock, sold_out, shelf_status, sales, description, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
             """,
             (
                 dish.dish_id,
@@ -291,7 +292,6 @@ class DishRepository:
                 dish.category_id,
                 dish.name,
                 dish.price.cents,
-                dish.stock,
                 int(dish.sold_out),
                 dish.shelf_status.value,
                 dish.sales,
@@ -304,7 +304,7 @@ class DishRepository:
         self.db.execute(
             """
             UPDATE dishes
-            SET category_id = ?, name = ?, price_cents = ?, stock = ?,
+            SET category_id = ?, name = ?, price_cents = ?,
                 sold_out = ?, shelf_status = ?, description = ?, updated_at = ?
             WHERE dish_id = ? AND store_id = ?
             """,
@@ -312,7 +312,6 @@ class DishRepository:
                 dish.category_id,
                 dish.name,
                 dish.price.cents,
-                dish.stock,
                 int(dish.sold_out),
                 dish.shelf_status.value,
                 dish.description,
@@ -341,40 +340,6 @@ class DishRepository:
         self.db.execute(
             "UPDATE dishes SET sold_out = ?, updated_at = ? WHERE dish_id = ?",
             (int(sold_out), datetime_text(now()), dish_id),
-        )
-
-    def set_stock(self, dish_id: str, stock: int) -> None:
-        sold_out = 1 if stock <= 0 else 0
-        self.db.execute(
-            "UPDATE dishes SET stock = ?, sold_out = ?, updated_at = ? WHERE dish_id = ?",
-            (stock, sold_out, datetime_text(now()), dish_id),
-        )
-
-    def decrement_stock(self, dish_id: str, quantity: int) -> bool:
-        """原子扣减库存；库存不足时返回 False。"""
-        cursor = self.db.execute(
-            """
-            UPDATE dishes
-            SET stock = stock - ?,
-                sold_out = CASE WHEN stock - ? <= 0 THEN 1 ELSE sold_out END,
-                updated_at = ?
-            WHERE dish_id = ? AND stock >= ?
-            """,
-            (quantity, quantity, datetime_text(now()), dish_id, quantity),
-        )
-        return cursor.rowcount == 1
-
-    def restore_stock(self, dish_id: str, quantity: int) -> None:
-        """取消订单时回补库存。"""
-        self.db.execute(
-            """
-            UPDATE dishes
-            SET stock = stock + ?,
-                sold_out = CASE WHEN stock + ? > 0 THEN 0 ELSE sold_out END,
-                updated_at = ?
-            WHERE dish_id = ?
-            """,
-            (quantity, quantity, datetime_text(now()), dish_id),
         )
 
     def increment_sales(self, dish_id: str, quantity: int) -> None:

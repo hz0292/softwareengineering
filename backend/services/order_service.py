@@ -27,7 +27,6 @@ from shared.domain.enums import (
     UserRole,
 )
 from shared.domain.exceptions import (
-    InsufficientStockError,
     NotFoundError,
     PermissionDeniedError,
     ValidationError,
@@ -87,7 +86,7 @@ class OrderService:
         channel: str = "微信支付",
         auto_pay: bool = True,
     ) -> Order:
-        """校验、锁库存、写订单快照并生成支付记录。"""
+        """校验购物车、写入订单快照并生成支付记录。"""
         self._require(customer, UserRole.CUSTOMER)
         quote = self.cart_service.quote(customer.user_id, cart_id, address_id)
         if quote.errors:
@@ -96,10 +95,6 @@ class OrderService:
             raise ValidationError("请选择收货地址")
         order_no = new_order_no()
         with self.db.transaction():
-            # 再次扣减库存，利用条件更新防止超卖
-            for line in quote.lines:
-                if not self.dishes.decrement_stock(line.dish.dish_id, line.quantity):
-                    raise InsufficientStockError(f"「{line.dish.name}」库存不足，请刷新后重试")
             order = Order(
                 order_no=order_no,
                 customer_id=customer.user_id,
@@ -194,7 +189,7 @@ class OrderService:
             self.audit.log(merchant, order_no, "接单", "成功")
 
     def reject_order(self, merchant: User, order_no: str, reason: str) -> None:
-        """拒单：待接单 → 已取消，回补库存并退款。"""
+        """拒单：待接单 → 已取消并退款。"""
         self._require(merchant, UserRole.MERCHANT)
         if not reason.strip():
             raise ValidationError("拒单原因必填")
@@ -203,7 +198,6 @@ class OrderService:
             self._transition(
                 order, OrderStatus.CANCELLED, OrderAction.REJECT, merchant, reason.strip()
             )
-            self._release_stock(order_no)
             self.notifications.notify(
                 order.customer_id, "订单已取消", f"商家拒单：{reason.strip()}，退款将原路退回。"
             )
@@ -375,7 +369,6 @@ class OrderService:
         reason: str = "",
         *,
         action: OrderAction = OrderAction.CANCEL,
-        release_stock: bool = True,
     ) -> None:
         """按角色与当前状态取消订单，统一触发退款。"""
         order = self._get(order_no)
@@ -383,8 +376,6 @@ class OrderService:
         reason = reason.strip() or "顾客取消"
         with self.db.transaction():
             self._transition(order, OrderStatus.CANCELLED, action, operator, reason)
-            if release_stock:
-                self._release_stock(order_no)
             self.notifications.notify(
                 order.customer_id, "订单已取消", f"订单 {order_no} 已取消：{reason}"
             )
@@ -589,7 +580,3 @@ class OrderService:
             order.refund_status = (
                 RefundStatus.REFUNDED if order.payment_status is PaymentStatus.PAID else None
             )
-
-    def _release_stock(self, order_no: str) -> None:
-        for item in self.orders.list_items(order_no):
-            self.dishes.restore_stock(item.dish_id, item.quantity)

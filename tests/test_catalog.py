@@ -145,46 +145,41 @@ class DishMaintenanceTest(ServiceTestCase):
             "c1",
             "新菜品",
             Money.from_yuan("19.90"),
-            12,
             "描述",
             ShelfStatus.ON_SHELF,
         )
         self.assertEqual(dish.price.cents, 1990)
+        self.assertFalse(dish.sold_out)
         updated = self.container.catalog.save_dish(
             self.merchant,
             "s1",
             "c1",
             "改名菜品",
             Money.from_yuan("20.00"),
-            0,
             "新描述",
             ShelfStatus.OFF_SHELF,
             dish.dish_id,
         )
         self.assertEqual(updated.name, "改名菜品")
-        self.assertTrue(updated.sold_out)
+        self.assertFalse(updated.sold_out)
         self.assertEqual(updated.shelf_status, ShelfStatus.OFF_SHELF)
 
     def test_create_dish_validation(self) -> None:
         with self.assertRaises(ValidationError):
             self.container.catalog.save_dish(
-                self.merchant, "s1", "c1", "", Money.from_yuan("1"), 1, "", ShelfStatus.ON_SHELF
+                self.merchant, "s1", "c1", "", Money.from_yuan("1"), "", ShelfStatus.ON_SHELF
             )
         with self.assertRaises(ValidationError):
             self.container.catalog.save_dish(
-                self.merchant, "s1", "c1", "x", Money.from_yuan("0"), 1, "", ShelfStatus.ON_SHELF
+                self.merchant, "s1", "c1", "x", Money.from_yuan("0"), "", ShelfStatus.ON_SHELF
             )
         with self.assertRaises(ValidationError):
             self.container.catalog.save_dish(
-                self.merchant, "s1", "c1", "x", Money.from_yuan("1"), -1, "", ShelfStatus.ON_SHELF
-            )
-        with self.assertRaises(ValidationError):
-            self.container.catalog.save_dish(
-                self.merchant, "s1", "c3", "x", Money.from_yuan("1"), 1, "", ShelfStatus.ON_SHELF
+                self.merchant, "s1", "c3", "x", Money.from_yuan("1"), "", ShelfStatus.ON_SHELF
             )
         with self.assertRaises(PermissionDeniedError):
             self.container.catalog.save_dish(
-                self.merchant2, "s1", "c1", "x", Money.from_yuan("1"), 1, "", ShelfStatus.ON_SHELF
+                self.merchant2, "s1", "c1", "x", Money.from_yuan("1"), "", ShelfStatus.ON_SHELF
             )
 
     def test_edit_other_store_dish(self) -> None:
@@ -195,13 +190,12 @@ class DishMaintenanceTest(ServiceTestCase):
                 "c1",
                 "x",
                 Money.from_yuan("1"),
-                1,
                 "",
                 ShelfStatus.ON_SHELF,
                 "d4",
             )
 
-    def test_shelf_and_sold_out_and_stock(self) -> None:
+    def test_shelf_and_sold_out(self) -> None:
         self.container.catalog.set_dish_shelf(
             self.merchant, "d1", ShelfStatus.OFF_SHELF
         )
@@ -210,12 +204,8 @@ class DishMaintenanceTest(ServiceTestCase):
         )
         self.container.catalog.set_dish_sold_out(self.merchant, "d1", True)
         self.assertTrue(self.container.catalog.get_dish("d1").sold_out)
-        self.container.catalog.set_dish_stock(self.merchant, "d1", 0)
-        self.assertTrue(self.container.catalog.get_dish("d1").sold_out)
-        self.container.catalog.set_dish_stock(self.merchant, "d1", 7)
+        self.container.catalog.set_dish_sold_out(self.merchant, "d1", False)
         self.assertFalse(self.container.catalog.get_dish("d1").sold_out)
-        with self.assertRaises(ValidationError):
-            self.container.catalog.set_dish_stock(self.merchant, "d1", -1)
 
     def test_list_merchant_dishes(self) -> None:
         dishes = self.container.catalog.list_merchant_dishes(
@@ -262,7 +252,6 @@ class DishMaintenanceTest(ServiceTestCase):
             "c1",
             "菜" * 30,
             Money.from_yuan("1"),
-            1,
             "",
             ShelfStatus.ON_SHELF,
         )
@@ -274,7 +263,6 @@ class DishMaintenanceTest(ServiceTestCase):
                 "c1",
                 "菜" * 31,
                 Money.from_yuan("1"),
-                1,
                 "",
                 ShelfStatus.ON_SHELF,
             )
@@ -285,7 +273,6 @@ class DishMaintenanceTest(ServiceTestCase):
                 "c1",
                 "菜" * 31,
                 Money.from_yuan("1"),
-                1,
                 "",
                 ShelfStatus.ON_SHELF,
                 "d1",

@@ -86,7 +86,7 @@ http://127.0.0.1:8765/
 
 商家可在「菜品管理」中新增、编辑、删除菜品：删除会同时清理顾客购物车中的
 该菜品，历史订单保留菜品快照；菜品名称限制为三十个字以内，前端与后端
-都会校验。
+都会校验。菜品不维护库存，可售状态由「上架/下架」和「售罄/恢复可售」控制。
 
 顾客点餐采用「先选商家、再选菜品」两级页面：先在商家列表挑选店铺，
 进入店铺后才会看到该店的分类与菜品。地址栏形如 `#menu` / `#menu/s1`，
@@ -126,7 +126,7 @@ python main.py --reset
 ### 后端
 
 - `backend/api.py`：登录、令牌认证、白名单 RPC、角色校验。
-- `backend/services/`：订单状态机、库存、支付退款、配送、监管、统计。
+- `backend/services/`：订单状态机、支付退款、配送、监管、统计。
 - `backend/data/`：SQLite 仓储、事务、演示数据。
 - 后端不导入 `frontend`，只输出 JSON 并托管静态文件。
 
@@ -195,7 +195,7 @@ python scripts/smoke_flow.py
 python -m pylint backend frontend shared tests scripts main.py
 ```
 
-当前检查结果：134 个测试通过，Pylint 10.00/10。
+当前检查结果：137 个测试通过，Pylint 10.00/10。
 
 ## 设计说明
 

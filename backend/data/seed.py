@@ -96,28 +96,28 @@ _CATEGORIES = [
     ("cat_s5_snack", "s5", "小吃", 2),
 ]
 
-# (dish_id, store_id, category_id, name, price_cents, stock, sold_out, shelf, sales, description)
+# (dish_id, store_id, category_id, name, price_cents, sold_out, shelf, sales, description)
 _DISHES = [
-    ("d1", "s1", "cat_s1_main", "香辣牛肉面", 2200, 20, 0, ShelfStatus.ON_SHELF, 1280, "秘制红汤，微辣，牛肉软烂。"),
-    ("d2", "s1", "cat_s1_main", "酸辣粉", 1600, 30, 0, ShelfStatus.ON_SHELF, 540, "红薯粉配酸辣汤底。"),
-    ("d3", "s1", "cat_s1_main", "水煮牛肉", 3800, 6, 0, ShelfStatus.ON_SHELF, 310, "麻辣鲜香，分量足。"),
-    ("d4", "s1", "cat_s1_snack", "炸鸡套餐", 3200, 15, 0, ShelfStatus.ON_SHELF, 780, "炸鸡配薯条与饮料。"),
-    ("d5", "s1", "cat_s1_snack", "冰粉", 1000, 25, 0, ShelfStatus.ON_SHELF, 380, "红糖冰粉，解辣。"),
-    ("d6", "s1", "cat_s1_drink", "冰美式咖啡", 1500, 0, 1, ShelfStatus.ON_SHELF, 960, "今日已售罄。"),
-    ("d7", "s2", "cat_s2_main", "黄焖鸡米饭", 2300, 8, 0, ShelfStatus.ON_SHELF, 1120, "鸡腿肉配香菇，微辣。"),
-    ("d8", "s2", "cat_s2_main", "番茄鸡蛋面", 1800, 25, 0, ShelfStatus.ON_SHELF, 420, "家常番茄鸡蛋面。"),
-    ("d9", "s2", "cat_s2_snack", "卤味拼盘", 2800, 12, 0, ShelfStatus.ON_SHELF, 210, "卤蛋、豆干与鸡翅。"),
-    ("d10", "s3", "cat_s3_drink", "冰美式咖啡", 1500, 0, 1, ShelfStatus.ON_SHELF, 960, "今日已售罄。"),
-    ("d11", "s3", "cat_s3_drink", "鲜榨橙汁", 1200, 40, 0, ShelfStatus.ON_SHELF, 650, "现榨橙汁，无添加。"),
-    ("d12", "s3", "cat_s3_dessert", "芒果班戟", 1800, 0, 1, ShelfStatus.OFF_SHELF, 420, "已下架。"),
-    ("d13", "s3", "cat_s3_drink", "拿铁咖啡", 1900, 18, 0, ShelfStatus.ON_SHELF, 520, "双份浓缩与牛奶。"),
-    ("d14", "s4", "cat_s4_dessert", "提拉米苏", 2600, 10, 0, ShelfStatus.ON_SHELF, 180, "经典意式甜点。"),
-    ("d15", "s4", "cat_s4_drink", "珍珠奶茶", 1400, 30, 0, ShelfStatus.ON_SHELF, 260, "黑糖珍珠。"),
-    ("d16", "s4", "cat_s4_dessert", "草莓蛋糕", 2400, 5, 0, ShelfStatus.ON_SHELF, 95, "当季草莓。"),
-    ("d17", "s5", "cat_s5_main", "香辣牛肉面", 2200, 15, 0, ShelfStatus.ON_SHELF, 210, "分店同款。"),
-    ("d18", "s5", "cat_s5_main", "酸辣粉", 1600, 20, 0, ShelfStatus.ON_SHELF, 150, "分店同款。"),
-    ("d19", "s5", "cat_s5_snack", "炸鸡套餐", 3200, 9, 0, ShelfStatus.ON_SHELF, 88, "分店同款。"),
-    ("d20", "s5", "cat_s5_main", "水煮牛肉", 3800, 4, 0, ShelfStatus.ON_SHELF, 55, "分店同款。"),
+    ("d1", "s1", "cat_s1_main", "香辣牛肉面", 2200, 0, ShelfStatus.ON_SHELF, 1280, "秘制红汤，微辣，牛肉软烂。"),
+    ("d2", "s1", "cat_s1_main", "酸辣粉", 1600, 0, ShelfStatus.ON_SHELF, 540, "红薯粉配酸辣汤底。"),
+    ("d3", "s1", "cat_s1_main", "水煮牛肉", 3800, 0, ShelfStatus.ON_SHELF, 310, "麻辣鲜香，分量足。"),
+    ("d4", "s1", "cat_s1_snack", "炸鸡套餐", 3200, 0, ShelfStatus.ON_SHELF, 780, "炸鸡配薯条与饮料。"),
+    ("d5", "s1", "cat_s1_snack", "冰粉", 1000, 0, ShelfStatus.ON_SHELF, 380, "红糖冰粉，解辣。"),
+    ("d6", "s1", "cat_s1_drink", "冰美式咖啡", 1500, 1, ShelfStatus.ON_SHELF, 960, "今日已售罄。"),
+    ("d7", "s2", "cat_s2_main", "黄焖鸡米饭", 2300, 0, ShelfStatus.ON_SHELF, 1120, "鸡腿肉配香菇，微辣。"),
+    ("d8", "s2", "cat_s2_main", "番茄鸡蛋面", 1800, 0, ShelfStatus.ON_SHELF, 420, "家常番茄鸡蛋面。"),
+    ("d9", "s2", "cat_s2_snack", "卤味拼盘", 2800, 0, ShelfStatus.ON_SHELF, 210, "卤蛋、豆干与鸡翅。"),
+    ("d10", "s3", "cat_s3_drink", "冰美式咖啡", 1500, 1, ShelfStatus.ON_SHELF, 960, "今日已售罄。"),
+    ("d11", "s3", "cat_s3_drink", "鲜榨橙汁", 1200, 0, ShelfStatus.ON_SHELF, 650, "现榨橙汁，无添加。"),
+    ("d12", "s3", "cat_s3_dessert", "芒果班戟", 1800, 1, ShelfStatus.OFF_SHELF, 420, "已下架。"),
+    ("d13", "s3", "cat_s3_drink", "拿铁咖啡", 1900, 0, ShelfStatus.ON_SHELF, 520, "双份浓缩与牛奶。"),
+    ("d14", "s4", "cat_s4_dessert", "提拉米苏", 2600, 0, ShelfStatus.ON_SHELF, 180, "经典意式甜点。"),
+    ("d15", "s4", "cat_s4_drink", "珍珠奶茶", 1400, 0, ShelfStatus.ON_SHELF, 260, "黑糖珍珠。"),
+    ("d16", "s4", "cat_s4_dessert", "草莓蛋糕", 2400, 0, ShelfStatus.ON_SHELF, 95, "当季草莓。"),
+    ("d17", "s5", "cat_s5_main", "香辣牛肉面", 2200, 0, ShelfStatus.ON_SHELF, 210, "分店同款。"),
+    ("d18", "s5", "cat_s5_main", "酸辣粉", 1600, 0, ShelfStatus.ON_SHELF, 150, "分店同款。"),
+    ("d19", "s5", "cat_s5_snack", "炸鸡套餐", 3200, 0, ShelfStatus.ON_SHELF, 88, "分店同款。"),
+    ("d20", "s5", "cat_s5_main", "水煮牛肉", 3800, 0, ShelfStatus.ON_SHELF, 55, "分店同款。"),
 ]
 
 _DISH_BY_ID = {item[0]: item for item in _DISHES}
@@ -256,11 +256,12 @@ def _seed_categories(db: Database) -> None:
 def _seed_dishes(db: Database) -> None:
     updated = datetime_text(now())
     for row in _DISHES:
+        # stock 列仅为兼容旧表结构保留，库存功能已移除
         db.execute(
             """
             INSERT INTO dishes(dish_id, store_id, category_id, name, price_cents,
                                stock, sold_out, shelf_status, sales, description, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
             """,
             (
                 row[0],
@@ -269,10 +270,9 @@ def _seed_dishes(db: Database) -> None:
                 row[3],
                 row[4],
                 row[5],
-                row[6],
-                row[7].value,
+                row[6].value,
+                row[7],
                 row[8],
-                row[9],
                 updated,
             ),
         )
@@ -488,7 +488,7 @@ def _seed_logs(db: Database) -> None:
     logs = [
         ("u_admin", "赵敏", "甜心烘焙", "暂停营业", "成功", "卫生检查不合格，限期整改", 2),
         ("u_admin", "赵敏", "芒果班戟", "下架菜品", "成功", "原料信息不完整", 3),
-        ("u_mer1", "王强", "香辣牛肉面", "修改库存", "成功", "补货 20 份", 4),
+        ("u_mer1", "王强", "香辣牛肉面", "修改菜品", "成功", "调整售价", 4),
     ]
     for operator_id, name, target, action, result, reason, days_ago in logs:
         db.execute(

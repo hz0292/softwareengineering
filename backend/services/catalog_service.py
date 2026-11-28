@@ -190,7 +190,6 @@ class CatalogService:
         category_id: str,
         name: str,
         price: Money,
-        stock: int,
         description: str,
         shelf_status: ShelfStatus,
         dish_id: str | None = None,
@@ -208,8 +207,6 @@ class CatalogService:
             )
         if price.cents <= 0:
             raise ValidationError("菜品单价必须大于 0")
-        if stock < 0:
-            raise ValidationError("库存不能为负数")
         if dish_id:
             dish = self.dishes.get(dish_id)
             if dish is None or dish.store_id != store_id:
@@ -221,8 +218,7 @@ class CatalogService:
                 category_id=category_id,
                 name=name.strip(),
                 price=price,
-                stock=stock,
-                sold_out=stock <= 0,
+                sold_out=False,
                 shelf_status=shelf_status,
                 sales=0,
                 description=description.strip(),
@@ -233,8 +229,6 @@ class CatalogService:
         dish.category_id = category_id
         dish.name = name.strip()
         dish.price = price
-        dish.stock = stock
-        dish.sold_out = stock <= 0
         dish.shelf_status = shelf_status
         dish.description = description.strip()
         dish.updated_at = now()
@@ -258,13 +252,6 @@ class CatalogService:
         dish = self.get_dish(dish_id)
         self.get_owned_store(merchant.user_id, dish.store_id)
         self.dishes.set_sold_out(dish_id, sold_out)
-
-    def set_dish_stock(self, merchant: User, dish_id: str, stock: int) -> None:
-        dish = self.get_dish(dish_id)
-        self.get_owned_store(merchant.user_id, dish.store_id)
-        if stock < 0:
-            raise ValidationError("库存不能为负数")
-        self.dishes.set_stock(dish_id, stock)
 
     def list_couriers(self) -> list[User]:
         return self.users.list_by_role(UserRole.COURIER)

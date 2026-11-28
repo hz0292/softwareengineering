@@ -58,7 +58,7 @@
 
 4. `backend/server.py` 接收请求，`backend/api.py` 校验令牌和角色。
 5. 后端把 `{"__user__": true}` 替换为令牌对应的真实 `User`。
-6. `OrderService` 执行库存扣减、订单写入、支付记录、轨迹记录和通知。
+6. `OrderService` 执行订单写入、支付记录、轨迹记录和通知。
 7. 结果被 `shared/wire.py` 编码为带类型标记的 JSON。
 8. 浏览器拿到 JSON 后直接渲染页面。
 
@@ -72,7 +72,7 @@
 | `frontend/web` | 布局、交互、展示、错误提示 | 数据库、事务、业务规则 |
 | `frontend/api_client` | Python HTTP 调用、令牌、JSON 还原（测试/脚本用） | 业务判断 |
 | `backend/api` | 认证、角色白名单、请求校验 | 界面渲染 |
-| `backend/services` | 订单状态机、库存、退款、配送、统计 | 界面布局 |
+| `backend/services` | 订单状态机、退款、配送、统计 | 界面布局 |
 | `backend/data` | SQLite、仓储、事务、种子数据 | HTTP |
 | `shared/domain` | 领域对象、枚举、异常、金额 | 进程/网络 |
 

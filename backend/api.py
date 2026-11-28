@@ -61,7 +61,6 @@ _SERVICE_METHODS = {
         "delete_dish",
         "set_dish_shelf",
         "set_dish_sold_out",
-        "set_dish_stock",
         "list_couriers",
     },
     "cart": {
@@ -131,7 +130,6 @@ _CATALOG_MERCHANT_METHODS = {
     "delete_dish",
     "set_dish_shelf",
     "set_dish_sold_out",
-    "set_dish_stock",
 }
 _CATALOG_STAFF_METHODS = {"list_couriers"}
 

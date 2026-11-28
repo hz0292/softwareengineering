@@ -15,7 +15,6 @@ from shared.domain.enums import (
     RefundStatus,
 )
 from shared.domain.exceptions import (
-    InsufficientStockError,
     NotFoundError,
     PermissionDeniedError,
     StoreUnavailableError,
@@ -48,19 +47,12 @@ class CartServiceTest(ServiceTestCase):
         with self.assertRaises(StoreUnavailableError):
             self.add_to_cart("d1")
 
-    def test_stock_limit(self) -> None:
-        self.add_to_cart("d1", 10)
-        with self.assertRaises(InsufficientStockError):
-            self.add_to_cart("d1", 1)
-
     def test_set_quantity_remove_clear(self) -> None:
         cart = self.add_to_cart("d1", 1)
         self.container.cart.set_quantity(self.customer.user_id, cart.cart_id, "d1", 3)
         self.assertEqual(self.container.cart.lines(cart.cart_id)[0].quantity, 3)
-        with self.assertRaises(InsufficientStockError):
-            self.container.cart.set_quantity(
-                self.customer.user_id, cart.cart_id, "d1", 11
-            )
+        self.container.cart.set_quantity(self.customer.user_id, cart.cart_id, "d1", 11)
+        self.assertEqual(self.container.cart.lines(cart.cart_id)[0].quantity, 11)
         with self.assertRaises(ValidationError):
             self.container.cart.set_quantity(
                 self.customer.user_id, cart.cart_id, "d1", -1
@@ -125,7 +117,6 @@ class PlaceOrderTest(ServiceTestCase):
         self.assertEqual(order.status, OrderStatus.PENDING_ACCEPT)
         self.assertEqual(order.payment_status, PaymentStatus.PAID)
         self.assertEqual(order.total_amount.cents, 4700)
-        self.assertEqual(self.container.catalog.get_dish("d1").stock, 8)
         self.assertEqual(self.container.orders.count_items(order.order_no), 2)
         items = self.container.orders.list_items(order.order_no)
         self.assertEqual(items[0].dish_name, "香辣牛肉面")
@@ -145,13 +136,12 @@ class PlaceOrderTest(ServiceTestCase):
         self.assertEqual(payment.channel, "支付宝")
         self.assertIsNotNone(payment.paid_at)
 
-    def test_place_order_out_of_range_keeps_stock(self) -> None:
+    def test_place_order_out_of_range(self) -> None:
         cart = self.add_to_cart("d1", 1)
         with self.assertRaises(ValidationError):
             self.container.order.place_order(
                 self.customer, cart.cart_id, "a2", "", "微信支付", True
             )
-        self.assertEqual(self.container.catalog.get_dish("d1").stock, 10)
 
     def test_place_order_suspended_store(self) -> None:
         cart = self.add_to_cart("d1", 1)
@@ -195,14 +185,13 @@ class PlaceOrderTest(ServiceTestCase):
 
 
 class CancelAndRejectTest(ServiceTestCase):
-    def test_customer_cancel_refunds_and_restores_stock(self) -> None:
+    def test_customer_cancel_refunds(self) -> None:
         order = self.place_default_order(quantity=2)
         self.container.order.cancel_order(self.customer, order.order_no, "不想要了")
         updated = self.container.orders.get(order.order_no)
         self.assertEqual(updated.status, OrderStatus.CANCELLED)
         self.assertEqual(updated.payment_status, PaymentStatus.REFUNDED)
         self.assertEqual(updated.refund_status, RefundStatus.REFUNDED)
-        self.assertEqual(self.container.catalog.get_dish("d1").stock, 10)
         refund = self.container.payment.get_refund(order.order_no)
         self.assertIsNotNone(refund)
         self.assertEqual(refund.status, RefundStatus.REFUNDED)
@@ -225,7 +214,6 @@ class CancelAndRejectTest(ServiceTestCase):
         self.assertEqual(updated.status, OrderStatus.CANCELLED)
         self.assertEqual(updated.cancel_reason, "菜品售罄")
         self.assertEqual(updated.payment_status, PaymentStatus.REFUNDED)
-        self.assertEqual(self.container.catalog.get_dish("d1").stock, 10)
 
     def test_reject_requires_reason(self) -> None:
         order = self.place_default_order()

@@ -30,10 +30,6 @@ class InvalidTransitionError(DomainError):
         self.action = action
 
 
-class InsufficientStockError(DomainError):
-    """库存不足。"""
-
-
 class StoreUnavailableError(DomainError):
     """店铺当前不可接单。"""
 

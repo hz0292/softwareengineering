@@ -151,7 +151,6 @@ class Dish:
     category_id: str
     name: str
     price: Money
-    stock: int
     sold_out: bool
     shelf_status: ShelfStatus
     sales: int
@@ -171,7 +170,6 @@ class Dish:
         return (
             self.is_on_shelf
             and not self.sold_out
-            and self.stock > 0
             and self.store_status is BusinessStatus.OPEN
         )
 
@@ -179,7 +177,7 @@ class Dish:
     def availability_text(self) -> str:
         if self.shelf_status is ShelfStatus.OFF_SHELF:
             return "已下架"
-        if self.sold_out or self.stock <= 0:
+        if self.sold_out:
             return "售罄"
         if self.store_status is not BusinessStatus.OPEN:
             return self.store_status.value

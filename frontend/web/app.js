@@ -223,13 +223,12 @@ function handleError(error) {
 function isDishAvailable(dish) {
   return dish.shelf_status === '已上架'
     && !dish.sold_out
-    && Number(dish.stock) > 0
     && dish.store_status === '营业中';
 }
 
 function availabilityText(dish) {
   if (dish.shelf_status === '已下架') return '已下架';
-  if (dish.sold_out || Number(dish.stock) <= 0) return '售罄';
+  if (dish.sold_out) return '售罄';
   if (dish.store_status !== '营业中') return dish.store_status || '不可售';
   return '可售';
 }
@@ -664,7 +663,7 @@ async function loadCustomerStore(storeId) {
             ${badge(availabilityText(dish))}
           </div>
           <div class="price">${money(dish.price)}</div>
-          <div class="dish-meta">销量 ${dish.sales} · 库存 ${dish.stock}</div>
+          <div class="dish-meta">销量 ${dish.sales}</div>
           <div class="dish-desc">${escapeHtml(dish.description || '暂无描述')}</div>
           <div class="card-actions">
             <button class="btn btn-sm" data-action="dish-detail" data-id="${escapeHtml(dish.dish_id)}">查看详情</button>
@@ -949,7 +948,6 @@ async function loadMerchantDishes() {
       <td>${escapeHtml(dish.name)}</td>
       <td>${escapeHtml(dish.category_name || '')}</td>
       <td class="price-sm">${money(dish.price)}</td>
-      <td>${dish.stock}</td>
       <td>${badge(dish.shelf_status)}</td>
       <td>${dish.sold_out ? badge('售罄') : '<span class="muted">否</span>'}</td>
       <td>${dish.sales}</td>
@@ -957,10 +955,9 @@ async function loadMerchantDishes() {
         <button class="btn btn-sm" data-action="dish-edit" data-id="${escapeHtml(dish.dish_id)}">编辑</button>
         <button class="btn btn-sm" data-action="dish-shelf" data-id="${escapeHtml(dish.dish_id)}" data-value="${dish.shelf_status === '已上架' ? '已下架' : '已上架'}">${dish.shelf_status === '已上架' ? '下架' : '上架'}</button>
         <button class="btn btn-sm" data-action="dish-soldout" data-id="${escapeHtml(dish.dish_id)}" data-value="${dish.sold_out ? '0' : '1'}">${dish.sold_out ? '恢复可售' : '标记售罄'}</button>
-        <button class="btn btn-sm" data-action="dish-stock" data-id="${escapeHtml(dish.dish_id)}" data-stock="${dish.stock}">改库存</button>
         <button class="btn btn-sm btn-danger" data-action="dish-delete" data-id="${escapeHtml(dish.dish_id)}">删除</button>
       </td>
-    </tr>`).join('') : `<tr><td colspan="8" class="table-empty">还没有菜品，先添加一道吧</td></tr>`;
+    </tr>`).join('') : `<tr><td colspan="7" class="table-empty">还没有菜品，先添加一道吧</td></tr>`;
   setMain(`
     <div class="page">
       <div class="page-head">
@@ -968,7 +965,7 @@ async function loadMerchantDishes() {
         <div class="page-actions"><button class="btn btn-primary" data-action="dish-new">新增菜品</button></div>
       </div>
       <div class="table-wrap"><table>
-        <thead><tr><th>菜品</th><th>分类</th><th>单价</th><th>库存</th><th>上架</th><th>售罄</th><th>销量</th><th>操作</th></tr></thead>
+        <thead><tr><th>菜品</th><th>分类</th><th>单价</th><th>上架</th><th>售罄</th><th>销量</th><th>操作</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
     </div>`);
@@ -1113,10 +1110,10 @@ async function loadAdminSupervision() {
   const dishRows = dishes.length ? dishes.map((dish) => `
     <tr>
       <td>${escapeHtml(dish.name)}</td><td>${escapeHtml(dish.store_name || '')}</td><td>${escapeHtml(dish.category_name || '')}</td>
-      <td class="price-sm">${money(dish.price)}</td><td>${dish.stock}</td><td>${badge(dish.shelf_status)}</td><td>${dish.sold_out ? badge('售罄') : '否'}</td>
+      <td class="price-sm">${money(dish.price)}</td><td>${badge(dish.shelf_status)}</td><td>${dish.sold_out ? badge('售罄') : '否'}</td>
       <td>${dish.sales}</td>
       <td><button class="btn btn-sm" data-action="supervise-dish" data-id="${escapeHtml(dish.dish_id)}" data-value="${dish.shelf_status === '已上架' ? '下架菜品' : '恢复上架'}">${dish.shelf_status === '已上架' ? '下架' : '上架'}</button></td>
-    </tr>`).join('') : `<tr><td colspan="9" class="table-empty">没有菜品</td></tr>`;
+    </tr>`).join('') : `<tr><td colspan="8" class="table-empty">没有菜品</td></tr>`;
   const storeOptions = ['<option value="">全部店铺</option>', ...stores.map((store) => `<option value="${escapeHtml(store.store_id)}" ${selected(state.admin.storeId, store.store_id)}>${escapeHtml(store.name)}</option>`)].join('');
   setMain(`
     <div class="page">
@@ -1129,7 +1126,7 @@ async function loadAdminSupervision() {
         <button class="btn btn-primary" type="submit">查询</button>
       </form>
       <div class="card card-pad mb-12"><div class="section-title">店铺监管</div><div class="table-wrap" style="border:0"><table><thead><tr><th>店铺</th><th>商家</th><th>状态</th><th>累计销量</th><th>违规次数</th><th>地址</th><th>操作</th></tr></thead><tbody>${storeRows}</tbody></table></div></div>
-      <div class="card card-pad"><div class="section-title">菜品监管</div><div class="table-wrap" style="border:0"><table><thead><tr><th>菜品</th><th>店铺</th><th>分类</th><th>单价</th><th>库存</th><th>上架</th><th>售罄</th><th>销量</th><th>操作</th></tr></thead><tbody>${dishRows}</tbody></table></div></div>
+      <div class="card card-pad"><div class="section-title">菜品监管</div><div class="table-wrap" style="border:0"><table><thead><tr><th>菜品</th><th>店铺</th><th>分类</th><th>单价</th><th>上架</th><th>售罄</th><th>销量</th><th>操作</th></tr></thead><tbody>${dishRows}</tbody></table></div></div>
     </div>`);
 }
 
@@ -1317,7 +1314,6 @@ function openDishEditor(dish = null) {
      <div class="grid grid-2">
        <div class="form-field"><label>分类</label><select class="select" name="category_id">${categoryOptions}</select></div>
        <div class="form-field"><label>单价（元）</label><input class="input" name="price" type="number" min="0.01" step="0.01" value="${moneyYuan(dish ? dish.price : null)}" required></div>
-       <div class="form-field"><label>库存</label><input class="input" name="stock" type="number" min="0" value="${dish ? dish.stock : 20}" required></div>
        <div class="form-field"><label>上架状态</label><select class="select" name="shelf"><option ${selected(dish ? dish.shelf_status : '已上架', '已上架')}>已上架</option><option ${selected(dish ? dish.shelf_status : '已上架', '已下架')}>已下架</option></select></div>
      </div>
      <div class="form-field"><label>菜品描述</label><textarea class="textarea" name="description">${escapeHtml(dish ? dish.description || '' : '')}</textarea></div>`,
@@ -1340,7 +1336,6 @@ function openDishEditor(dish = null) {
           String(form.get('category_id') || ''),
           name,
           moneyArg(price),
-          Number(form.get('stock') || 0),
           String(form.get('description') || '').trim(),
           enumArg('ShelfStatus', String(form.get('shelf') || '已上架')),
           form.get('dish_id') || null,
@@ -1374,22 +1369,6 @@ async function openReadyOrder(orderNo) {
         closeModal();
         toast('已出餐并创建配送任务', 'success');
         await loadMerchantOrders();
-      },
-    },
-  );
-}
-
-function openStockEditor(dish) {
-  openModal(
-    `修改库存 · ${dish.name}`,
-    `<div class="form-field"><label>库存数量</label><input class="input" type="number" min="0" name="stock" value="${dish.stock}" required></div>`,
-    {
-      submitText: '保存库存',
-      onSubmit: async (form) => {
-        await rpc('catalog', 'set_dish_stock', [USER, dish.dish_id, Number(form.get('stock') || 0)]);
-        closeModal();
-        toast('库存已更新', 'success');
-        await loadMerchantDishes();
       },
     },
   );
@@ -1482,7 +1461,7 @@ const ACTIONS = {
       `<div class="between mb-12"><div>${badge(availabilityText(dish))}</div><div class="price">${money(dish.price)}</div></div>
        <p class="muted">${escapeHtml(dish.store_name || '')} · ${escapeHtml(dish.category_name || '')}</p>
        <p class="mt-12">${escapeHtml(dish.description || '暂无描述')}</p>
-       <div class="grid grid-2 mt-16"><div class="muted small">销量<br><strong style="color:var(--text)">${dish.sales}</strong></div><div class="muted small">库存<br><strong style="color:var(--text)">${dish.stock}</strong></div></div>`,
+       <div class="muted small mt-16">销量<br><strong style="color:var(--text)">${dish.sales}</strong></div>`,
     );
   },
   'add-dish': async (data) => {
@@ -1593,10 +1572,6 @@ const ACTIONS = {
     await rpc('catalog', 'set_dish_sold_out', [USER, data.id, data.value === '1']);
     toast('售罄状态已更新', 'success');
     await loadMerchantDishes();
-  },
-  'dish-stock': (data) => {
-    const dish = state.merchantDishes.find((item) => item.dish_id === data.id);
-    if (dish) openStockEditor(dish);
   },
   'dish-delete': async (data) => {
     const dish = state.merchantDishes.find((item) => item.dish_id === data.id);

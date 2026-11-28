@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS dishes (
     category_id   TEXT NOT NULL REFERENCES categories(category_id),
     name          TEXT NOT NULL,
     price_cents   INTEGER NOT NULL,
+    -- 库存字段已废弃，仅保留以兼容旧数据库；可售状态由 sold_out 控制
     stock         INTEGER NOT NULL,
     sold_out      INTEGER NOT NULL DEFAULT 0,
     shelf_status  TEXT NOT NULL,

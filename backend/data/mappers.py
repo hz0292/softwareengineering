@@ -137,7 +137,6 @@ def row_to_dish(row: sqlite3.Row) -> Dish:
         category_id=row["category_id"],
         name=row["name"],
         price=Money.from_cents(row["price_cents"]),
-        stock=row["stock"],
         sold_out=bool(row["sold_out"]),
         shelf_status=ShelfStatus.from_value(row["shelf_status"]),
         sales=row["sales"],

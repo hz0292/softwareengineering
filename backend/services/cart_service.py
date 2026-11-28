@@ -1,7 +1,7 @@
 """购物车与结算试算服务。
 
 结算试算不写数据库，只做规则校验与金额计算；
-真正下单时订单服务会在同一事务内再次校验并锁定库存。
+真正下单时订单服务会在同一事务内再次校验并写入订单快照。
 """
 
 from __future__ import annotations
@@ -11,7 +11,6 @@ from backend.data.catalog_repo import DeliveryRangeRepository, DishRepository, S
 from backend.data.user_repo import AddressRepository
 from shared.domain.enums import BusinessStatus
 from shared.domain.exceptions import (
-    InsufficientStockError,
     NotFoundError,
     StoreUnavailableError,
     ValidationError,
@@ -49,7 +48,7 @@ class CartService:
         return self.carts.get_lines(cart_id)
 
     def add_dish(self, customer_id: str, dish_id: str, quantity: int = 1) -> Cart:
-        """加入购物车；库存按「已在购物车的数量 + 本次数量」校验。"""
+        """加入购物车；菜品需处于可售状态。"""
         if quantity <= 0:
             raise ValidationError("数量必须大于 0")
         dish = self.dishes.get(dish_id)
@@ -60,9 +59,6 @@ class CartService:
         if not dish.is_available:
             raise ValidationError(f"「{dish.name}」当前不可售（{dish.availability_text}）")
         cart = self.carts.get_or_create(customer_id, dish.store_id)
-        current = self.carts.item_quantity(cart.cart_id, dish_id)
-        if current + quantity > dish.stock:
-            raise InsufficientStockError(f"「{dish.name}」库存仅剩 {dish.stock} 份")
         self.carts.add_item(cart.cart_id, dish_id, quantity)
         return cart
 
@@ -77,8 +73,6 @@ class CartService:
             raise ValidationError("数量不能为负数")
         if quantity > 0 and not dish.is_available:
             raise ValidationError(f"「{dish.name}」当前不可售")
-        if quantity > dish.stock:
-            raise InsufficientStockError(f"「{dish.name}」库存仅剩 {dish.stock} 份")
         self.carts.set_quantity(cart.cart_id, dish_id, quantity)
 
     def remove_item(self, customer_id: str, cart_id: str, dish_id: str) -> None:
@@ -90,7 +84,7 @@ class CartService:
         self.carts.clear(cart.cart_id)
 
     def quote(self, customer_id: str, cart_id: str, address_id: str) -> CheckoutQuote:
-        """计算金额并返回地址、营业状态、库存、配送范围校验结果。"""
+        """计算金额并返回地址、营业状态、配送范围校验结果。"""
         cart = self._owned_cart(customer_id, cart_id)
         store = self.stores.get(cart.store_id)
         if store is None:
@@ -107,8 +101,6 @@ class CartService:
         for line in lines:
             if not line.dish.is_available:
                 errors.append(f"「{line.dish.name}」当前不可售（{line.dish.availability_text}）")
-            elif line.quantity > line.dish.stock:
-                errors.append(f"「{line.dish.name}」库存仅剩 {line.dish.stock} 份")
         address_ok = address is not None and address.is_complete
         if address is None:
             errors.append("请选择收货地址")
