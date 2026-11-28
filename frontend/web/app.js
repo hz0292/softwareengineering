@@ -1320,7 +1320,6 @@ async function loadAdminAccounts() {
       <form class="card card-pad mb-12" data-form="account-request-create">
         <div class="section-title">创建管理员账号</div>
         <div class="grid grid-2 mt-12">
-          <div class="form-field"><label>角色</label><input class="input" value="平台管理员" disabled></div>
           <div class="form-field"><label>账号</label><input class="input" name="account" maxlength="20" pattern="[a-z0-9_]{4,20}" placeholder="4-20 位小写字母、数字或下划线" required></div>
           <div class="form-field"><label>姓名</label><input class="input" name="name" maxlength="20" required></div>
           <div class="form-field"><label>手机号</label><input class="input" name="phone" maxlength="11" pattern="1[0-9]{10}" required></div>
