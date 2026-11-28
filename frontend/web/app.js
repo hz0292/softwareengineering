@@ -6,6 +6,7 @@ const toastRoot = document.getElementById('toast-root');
 
 const SESSION_KEY = 'waimai_web_session';
 const DISH_NAME_MAX = 30;
+const DISH_NAME_MAX_TEXT = '三十';
 const USER = { __user__: true };
 const DEMO_ACCOUNTS = {
   '顾客': 'customer1',
@@ -1312,7 +1313,7 @@ function openDishEditor(dish = null) {
   openModal(
     dish ? '编辑菜品' : '新增菜品',
     `<input type="hidden" name="dish_id" value="${escapeHtml(dish ? dish.dish_id : '')}">
-     <div class="form-field"><label>菜品名称（最多 ${DISH_NAME_MAX} 个字符）</label><input class="input" name="name" maxlength="${DISH_NAME_MAX}" value="${escapeHtml(dish ? dish.name : '')}" required></div>
+     <div class="form-field"><label>菜品名称 最多${DISH_NAME_MAX_TEXT}个字</label><input class="input" name="name" maxlength="${DISH_NAME_MAX}" value="${escapeHtml(dish ? dish.name : '')}" required></div>
      <div class="grid grid-2">
        <div class="form-field"><label>分类</label><select class="select" name="category_id">${categoryOptions}</select></div>
        <div class="form-field"><label>单价（元）</label><input class="input" name="price" type="number" min="0.01" step="0.01" value="${moneyYuan(dish ? dish.price : null)}" required></div>
@@ -1329,7 +1330,7 @@ function openDishEditor(dish = null) {
           return;
         }
         if (name.length > DISH_NAME_MAX) {
-          toast(`菜品名称最多 ${DISH_NAME_MAX} 个字符`, 'error');
+          toast(`菜品名称最多${DISH_NAME_MAX_TEXT}个字`, 'error');
           return;
         }
         const price = Math.round(Number(form.get('price') || 0) * 100);

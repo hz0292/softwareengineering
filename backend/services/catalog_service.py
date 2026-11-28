@@ -20,7 +20,9 @@ from shared.domain.models import Category, DeliveryRange, Dish, Store, User, now
 from shared.domain.money import Money
 
 MAX_DISH_NAME_LENGTH = 30
-"""菜品名称的最大字符数，前后端共用同一限制。"""
+"""菜品名称的最大字数，前后端共用同一限制。"""
+
+MAX_DISH_NAME_TEXT = "三十"
 
 
 class CatalogService:
@@ -202,7 +204,7 @@ class CatalogService:
             raise ValidationError("菜品名称不能为空")
         if len(name.strip()) > MAX_DISH_NAME_LENGTH:
             raise ValidationError(
-                f"菜品名称不能超过 {MAX_DISH_NAME_LENGTH} 个字符"
+                f"菜品名称不能超过{MAX_DISH_NAME_TEXT}个字"
             )
         if price.cents <= 0:
             raise ValidationError("菜品单价必须大于 0")
