@@ -107,33 +107,23 @@ class PublicApplicationTest(ServiceTestCase):
             )
 
 
-class AdminRequestTest(ServiceTestCase):
-    def test_admin_account_requires_another_admin(self) -> None:
-        request = self.container.registration.request_admin_account(
+class AdminCreateTest(ServiceTestCase):
+    def test_admin_can_create_admin_directly(self) -> None:
+        user = self.container.registration.create_admin_account(
             self.admin,
             "admin3",
             "secret1",
             "新管理员",
             "13800000094",
         )
-        self.assertEqual(request.role, UserRole.ADMIN)
-        self.assertIsNone(self.container.users.get_by_account("admin3"))
-        with self.assertRaises(PermissionDeniedError):
-            self.container.registration.approve_request(
-                self.admin, request.request_id
-            )
-        user = self.container.registration.approve_request(
-            self.admin2, request.request_id
-        )
         self.assertEqual(user.role, UserRole.ADMIN)
         login = self.container.auth.login("admin3", "secret1", UserRole.ADMIN)
         self.assertEqual(login.user_id, user.user_id)
-        created = self.container.account_requests.get(request.request_id)
-        self.assertEqual(created.reviewed_by, self.admin2.user_id)
+        self.assertEqual(self.container.account_requests.list_all(), [])
 
-    def test_only_admin_can_request_admin_account(self) -> None:
+    def test_only_admin_can_create_admin(self) -> None:
         with self.assertRaises(PermissionDeniedError):
-            self.container.registration.request_admin_account(
+            self.container.registration.create_admin_account(
                 self.customer,
                 "admin3",
                 "secret1",
@@ -141,7 +131,7 @@ class AdminRequestTest(ServiceTestCase):
                 "13800000094",
             )
         with self.assertRaises(PermissionDeniedError):
-            self.container.registration.request_admin_account(
+            self.container.registration.create_admin_account(
                 self.merchant,
                 "admin3",
                 "secret1",
@@ -151,12 +141,12 @@ class AdminRequestTest(ServiceTestCase):
         with self.assertRaises(PermissionDeniedError):
             self.container.registration.list_requests(self.customer)
 
-    def test_pending_admin_request_blocks_duplicate(self) -> None:
-        self.container.registration.request_admin_account(
+    def test_duplicate_admin_account_rejected(self) -> None:
+        self.container.registration.create_admin_account(
             self.admin, "admin3", "secret1", "新管理员", "13800000094"
         )
         with self.assertRaises(ValidationError):
-            self.container.registration.request_admin_account(
+            self.container.registration.create_admin_account(
                 self.admin2, "admin3", "secret1", "新管理员", "13800000095"
             )
 

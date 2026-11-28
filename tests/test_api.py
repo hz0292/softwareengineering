@@ -316,22 +316,14 @@ class ApiRegistrationTest(ApiTestCase):
         finally:
             merchant.close()
 
-    def test_admin_request_needs_another_admin(self) -> None:
+    def test_admin_can_create_admin_directly(self) -> None:
         self.login_api("admin", UserRole.ADMIN)
-        request = self.client.registration.request_admin_account(
+        user = self.client.registration.create_admin_account(
             self.client.user,
             "api_admin3",
             "secret1",
             "接口管理员",
             "13800000089",
-        )
-        with self.assertRaises(PermissionDeniedError):
-            self.client.registration.approve_request(
-                self.client.user, request.request_id
-            )
-        self.login_api("admin2", UserRole.ADMIN)
-        user = self.client.registration.approve_request(
-            self.client.user, request.request_id
         )
         self.assertEqual(user.role, UserRole.ADMIN)
         created = ApiClient(self.server.base_url)
