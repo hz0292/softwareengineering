@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from shared.domain.enums import OrderStatus, PaymentStatus
 from shared.domain.exceptions import DomainError
-from shared.domain.models import Dish, Order, User
+from shared.domain.models import Dish, Order, Store, User
 from frontend.ui.base_view import BaseView
 from frontend.ui.dialogs import (
     AddressDialog,
@@ -107,34 +107,189 @@ class DishDetailDialog(BaseDialog):
 
 
 class MenuPanel(ttk.Frame):
-    """菜品查询与卡片列表。"""
+    """顾客点餐：先选商家，再进入店铺挑选菜品。"""
 
     def __init__(self, parent: tk.Misc, view: "CustomerView") -> None:
         super().__init__(parent, style="TFrame", padding=12)
         self.view = view
         self.container = view.container
         self.user = view.user
+        self.store_keyword_var = tk.StringVar()
         self.keyword_var = tk.StringVar()
         self.category_var = tk.StringVar(value="全部分类")
         self.sort_var = tk.StringVar(value="综合排序")
         self.category_map: dict[str, str] = {}
-        self._build()
-        self.refresh()
+        self.current_store: Store | None = None
+        self.host = ttk.Frame(self, style="TFrame")
+        self.host.pack(fill="both", expand=True)
+        self._render_stores()
 
-    def _build(self) -> None:
-        toolbar = Card(self, padding=12)
+    def refresh(self) -> None:
+        if self.current_store is None:
+            self._render_stores()
+        else:
+            self._render_dishes()
+
+    # ---------- 商家列表 ----------
+
+    def _render_stores(self) -> None:
+        self.current_store = None
+        self._clear_host()
+        toolbar = Card(self.host, padding=12)
         toolbar.pack(fill="x")
-        ttk.Label(toolbar, text="搜索", style="CardMuted.TLabel").pack(side="left")
-        keyword = ttk.Entry(toolbar, textvariable=self.keyword_var, width=28)
+        ttk.Label(toolbar, text="搜索商家", style="CardMuted.TLabel").pack(side="left")
+        entry = ttk.Entry(toolbar, textvariable=self.store_keyword_var, width=30)
+        entry.pack(side="left", padx=(6, 8))
+        entry.bind("<Return>", lambda _event: self._render_stores())
+        ttk.Button(toolbar, text="搜索", command=self._render_stores).pack(side="left")
+        ttk.Button(
+            toolbar,
+            text="重置",
+            command=self._reset_stores,
+        ).pack(side="left", padx=(8, 0))
+        ttk.Button(toolbar, text="刷新", command=self._render_stores).pack(side="right")
+
+        stores = self.container.catalog.list_stores(self.store_keyword_var.get().strip())
+        ttk.Label(
+            self.host,
+            text=f"共 {len(stores)} 家店铺，点进店铺后再挑选菜品",
+            style="Muted.TLabel",
+        ).pack(anchor="w", pady=(8, 2))
+        self.scroll = ScrollableFrame(self.host, background=COLORS["bg"])
+        self.scroll.pack(fill="both", expand=True)
+        for index in range(3):
+            self.scroll.inner.columnconfigure(index, weight=1)
+        if not stores:
+            ttk.Label(
+                self.scroll.inner,
+                text="没有找到符合条件的商家，试试更换关键词。",
+                style="Muted.TLabel",
+            ).grid(row=0, column=0, columnspan=3, sticky="w", padx=10, pady=30)
+            return
+        for index, store in enumerate(stores):
+            card = self._store_card(store)
+            card.grid(
+                row=index // 3,
+                column=index % 3,
+                sticky="nsew",
+                padx=8,
+                pady=8,
+            )
+
+    def _reset_stores(self) -> None:
+        self.store_keyword_var.set("")
+        self._render_stores()
+
+    def _store_card(self, store: Store) -> ttk.Frame:
+        card = Card(self.scroll.inner, padding=16)
+        top = ttk.Frame(card, style="Card.TFrame")
+        top.pack(fill="x")
+        ttk.Label(
+            top,
+            text=store.name,
+            style="Card.TLabel",
+            font=(FONT_FAMILY, 14, "bold"),
+        ).pack(side="left")
+        ttk.Label(
+            top,
+            text=store.status.value,
+            style="CardSuccess.TLabel" if store.is_open else "CardDanger.TLabel",
+        ).pack(side="right")
+        ttk.Label(
+            card,
+            text=f"{store.business_hours or '营业时间待更新'}  ·  累计销量 {store.sales}",
+            style="CardMuted.TLabel",
+        ).pack(anchor="w", pady=(6, 2))
+        ttk.Label(card, text=store.address, style="CardMuted.TLabel").pack(anchor="w")
+        ttk.Label(
+            card,
+            text=store.description or "这家店还没有填写简介",
+            style="CardMuted.TLabel",
+            wraplength=300,
+            justify="left",
+        ).pack(anchor="w", pady=(8, 12))
+        ttk.Button(
+            card,
+            text="进入店铺",
+            style="Primary.TButton",
+            command=lambda: self.open_store(store),
+        ).pack(anchor="e")
+        return card
+
+    # ---------- 店铺菜品 ----------
+
+    def open_store(self, store: Store) -> None:
+        self.current_store = store
+        self.keyword_var.set("")
+        self.category_var.set("全部分类")
+        self.sort_var.set("综合排序")
+        self._render_dishes()
+
+    def _render_dishes(self) -> None:
+        store = self.current_store
+        if store is None:
+            self._render_stores()
+            return
+        self._clear_host()
+        header = Card(self.host, padding=14)
+        header.pack(fill="x")
+        top = ttk.Frame(header, style="Card.TFrame")
+        top.pack(fill="x")
+        ttk.Button(
+            top,
+            text="← 返回商家列表",
+            command=self._render_stores,
+        ).pack(side="left")
+        ttk.Label(
+            top,
+            text=store.name,
+            style="Card.TLabel",
+            font=(FONT_FAMILY, 15, "bold"),
+        ).pack(side="left", padx=(14, 0))
+        ttk.Label(
+            top,
+            text=store.status.value,
+            style="CardSuccess.TLabel" if store.is_open else "CardDanger.TLabel",
+        ).pack(side="right")
+        ttk.Label(
+            header,
+            text=f"{store.business_hours or '营业时间待更新'}  ·  累计销量 {store.sales}  ·  {store.address}",
+            style="CardMuted.TLabel",
+        ).pack(anchor="w", pady=(8, 0))
+        if store.description:
+            ttk.Label(
+                header,
+                text=store.description,
+                style="CardMuted.TLabel",
+                wraplength=900,
+                justify="left",
+            ).pack(anchor="w", pady=(4, 0))
+
+        categories = self.container.catalog.list_categories(store.store_id)
+        self.category_map = {"全部分类": ""}
+        for category in categories:
+            self.category_map[category.name] = category.category_id
+        values = list(dict.fromkeys(["全部分类", *self.category_map.keys()]))
+        if self.category_var.get() not in self.category_map:
+            self.category_var.set("全部分类")
+
+        toolbar = Card(self.host, padding=12)
+        toolbar.pack(fill="x", pady=(10, 0))
+        ttk.Label(toolbar, text="搜索菜品", style="CardMuted.TLabel").pack(side="left")
+        keyword = ttk.Entry(toolbar, textvariable=self.keyword_var, width=24)
         keyword.pack(side="left", padx=(6, 8))
-        keyword.bind("<Return>", lambda _event: self.refresh())
-        ttk.Button(toolbar, text="搜索", command=self.refresh).pack(side="left")
+        keyword.bind("<Return>", lambda _event: self._render_dishes())
+        ttk.Button(toolbar, text="搜索", command=self._render_dishes).pack(side="left")
         ttk.Label(toolbar, text="分类", style="CardMuted.TLabel").pack(side="left", padx=(18, 6))
-        self.category_combo = ttk.Combobox(
-            toolbar, textvariable=self.category_var, state="readonly", width=26
+        category_combo = ttk.Combobox(
+            toolbar,
+            textvariable=self.category_var,
+            state="readonly",
+            width=18,
+            values=values,
         )
-        self.category_combo.pack(side="left")
-        self.category_combo.bind("<<ComboboxSelected>>", lambda _event: self.refresh())
+        category_combo.pack(side="left")
+        category_combo.bind("<<ComboboxSelected>>", lambda _event: self._render_dishes())
         ttk.Label(toolbar, text="排序", style="CardMuted.TLabel").pack(side="left", padx=(18, 6))
         sort_combo = ttk.Combobox(
             toolbar,
@@ -144,41 +299,27 @@ class MenuPanel(ttk.Frame):
             width=14,
         )
         sort_combo.pack(side="left")
-        sort_combo.bind("<<ComboboxSelected>>", lambda _event: self.refresh())
-        ttk.Button(toolbar, text="刷新", command=self.refresh).pack(side="right")
-        self.result_label = ttk.Label(self, text="", style="Muted.TLabel")
-        self.result_label.pack(anchor="w", pady=(8, 2))
-        self.scroll = ScrollableFrame(self, background=COLORS["bg"])
-        self.scroll.pack(fill="both", expand=True)
+        sort_combo.bind("<<ComboboxSelected>>", lambda _event: self._render_dishes())
+        ttk.Button(toolbar, text="重置", command=self._reset_dishes).pack(side="left", padx=(10, 0))
 
-    def refresh(self) -> None:
-        categories = self.container.catalog.list_categories()
-        stores = {store.store_id: store for store in self.container.catalog.list_stores()}
-        self.category_map = {"全部分类": ""}
-        for category in categories:
-            store = stores.get(category.store_id)
-            label = f"{store.name} · {category.name}" if store else category.name
-            self.category_map[label] = category.category_id
-        values = ["全部分类", *self.category_map.keys()]
-        # 去重，避免「全部分类」重复
-        self.category_combo.configure(values=list(dict.fromkeys(values)))
-        if self.category_var.get() not in self.category_map:
-            self.category_var.set("全部分类")
         category_id = self.category_map.get(self.category_var.get()) or None
         dishes = self.container.catalog.search_dishes(
             self.keyword_var.get().strip(),
             category_id,
             _SORT_MAP.get(self.sort_var.get(), "default"),
+            store.store_id,
         )
-        self.result_label.configure(text=f"共 {len(dishes)} 个结果")
-        for child in self.scroll.inner.winfo_children():
-            child.destroy()
+        ttk.Label(self.host, text=f"共 {len(dishes)} 道菜品", style="Muted.TLabel").pack(
+            anchor="w", pady=(8, 2)
+        )
+        self.scroll = ScrollableFrame(self.host, background=COLORS["bg"])
+        self.scroll.pack(fill="both", expand=True)
         for index in range(3):
             self.scroll.inner.columnconfigure(index, weight=1)
         if not dishes:
             ttk.Label(
                 self.scroll.inner,
-                text="没有找到符合条件的菜品，试试更换关键词或分类。",
+                text="这家店暂时没有符合条件的菜品，试试更换关键词或分类。",
                 style="Muted.TLabel",
             ).grid(row=0, column=0, columnspan=3, sticky="w", padx=10, pady=30)
             return
@@ -191,6 +332,16 @@ class MenuPanel(ttk.Frame):
                 padx=8,
                 pady=8,
             )
+
+    def _reset_dishes(self) -> None:
+        self.keyword_var.set("")
+        self.category_var.set("全部分类")
+        self.sort_var.set("综合排序")
+        self._render_dishes()
+
+    def _clear_host(self) -> None:
+        for child in self.host.winfo_children():
+            child.destroy()
 
     def _dish_card(self, dish: Dish) -> ttk.Frame:
         card = Card(self.scroll.inner, padding=14)
@@ -753,7 +904,7 @@ class CustomerView(BaseView):
         self.menu = MenuPanel(self.notebook, self)
         self.cart = CartPanel(self.notebook, self)
         self.orders = OrdersPanel(self.notebook, self)
-        self.notebook.add(self.menu, text="菜品查询")
+        self.notebook.add(self.menu, text="点餐")
         self.notebook.add(self.cart, text="购物车与下单")
         self.notebook.add(self.orders, text="我的订单")
 

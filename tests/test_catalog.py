@@ -35,6 +35,15 @@ class CatalogQueryTest(ServiceTestCase):
         by_category = self.container.catalog.search_dishes(category_id="c1")
         self.assertEqual([dish.dish_id for dish in by_category], ["d1"])
 
+    def test_search_by_store(self) -> None:
+        dishes = self.container.catalog.search_dishes(store_id="s1")
+        self.assertTrue(dishes)
+        self.assertTrue(all(dish.store_id == "s1" for dish in dishes))
+        ids = {dish.dish_id for dish in dishes}
+        self.assertIn("d1", ids)
+        self.assertNotIn("d3", ids)  # 已下架菜品不返回
+        self.assertNotIn("d4", ids)  # 其他店铺的菜品不返回
+
     def test_sort(self) -> None:
         ascending = self.container.catalog.search_dishes(sort="price_asc")
         prices = [dish.price.cents for dish in ascending]

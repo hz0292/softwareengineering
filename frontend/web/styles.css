@@ -395,6 +395,39 @@ td .btn + .btn { margin-left: 5px; }
 .card-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; }
 .dish-card .price { margin-top: 8px; }
 
+/* ---------- 商家卡片 ---------- */
+.store-card { padding: 18px; display: flex; flex-direction: column; gap: 10px; min-height: 210px; }
+.store-head { display: flex; align-items: flex-start; gap: 12px; }
+.store-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--primary-dark);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 18px;
+  flex: none;
+}
+.store-mark-lg { width: 56px; height: 56px; font-size: 22px; border-radius: 16px; }
+.store-title-wrap { flex: 1; min-width: 0; }
+.store-title { font-size: 17px; font-weight: 800; }
+.store-title-lg { font-size: 22px; }
+.store-sub { color: var(--muted); font-size: 12px; margin-top: 3px; }
+.store-meta { color: #5f6570; font-size: 13px; }
+.store-desc { color: var(--muted); font-size: 13px; flex: 1; }
+.store-tip {
+  margin-top: 10px;
+  color: var(--amber);
+  background: var(--soft-amber);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+.store-hero { margin-bottom: 16px; }
+.crumbs { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+
 /* ---------- 购物车 ---------- */
 .cart-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.8fr); gap: 16px; align-items: start; }
 .cart-list { display: grid; gap: 16px; }

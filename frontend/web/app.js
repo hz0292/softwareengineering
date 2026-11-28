@@ -15,7 +15,7 @@ const DEMO_ACCOUNTS = {
 
 const NAV = {
   '顾客': [
-    { id: 'menu', label: '菜品查询' },
+    { id: 'menu', label: '点餐' },
     { id: 'cart', label: '购物车与下单' },
     { id: 'orders', label: '我的订单' },
   ],
@@ -48,11 +48,12 @@ const state = {
   nav: [],
   current: '',
   viewToken: 0,
+  routeParam: null,
   loginRole: '顾客',
   stores: [],
   storeMap: {},
   categories: [],
-  menu: { keyword: '', categoryId: '', sort: 'default' },
+  menu: { storeKeyword: '', keyword: '', categoryId: '', sort: 'default' },
   menuDishes: [],
   carts: [],
   addresses: [],
@@ -539,16 +540,24 @@ function roleSubtitle() {
   return map[state.user ? state.user.role : ''] || '';
 }
 
+function parseRoute() {
+  const raw = location.hash.replace(/^#\/?/, '');
+  const [base, ...rest] = raw.split('/');
+  return { base, param: rest.filter(Boolean).join('/') || null };
+}
+
 function getCurrentView() {
-  const hash = location.hash.replace(/^#\/?/, '');
-  if (state.nav.some((item) => item.id === hash)) return hash;
+  const { base } = parseRoute();
+  if (state.nav.some((item) => item.id === base)) return base;
   return state.nav[0] ? state.nav[0].id : '';
 }
 
 async function renderCurrentView() {
   if (!state.user) return;
+  const { base, param } = parseRoute();
   const view = getCurrentView();
   state.current = view;
+  state.routeParam = base === view ? param : null;
   document.querySelectorAll('.nav-link').forEach((node) => {
     node.classList.toggle('active', node.getAttribute('href') === `#${view}`);
   });
@@ -576,22 +585,63 @@ function setMain(html) {
 /* ------------------------------------------------------------------ */
 
 async function loadCustomerMenu() {
-  const [stores, categories, dishes] = await Promise.all([
-    rpc('catalog', 'list_stores'),
-    rpc('catalog', 'list_categories'),
-    rpc('catalog', 'search_dishes', [state.menu.keyword, state.menu.categoryId || null, state.menu.sort]),
-  ]);
+  if (state.routeParam) {
+    await loadCustomerStore(state.routeParam);
+    return;
+  }
+  const stores = await rpc('catalog', 'list_stores', [state.menu.storeKeyword]);
   state.stores = stores;
   state.storeMap = Object.fromEntries(stores.map((store) => [store.store_id, store]));
+  const cards = stores.length
+    ? stores.map((store) => {
+      const open = store.status === '营业中';
+      return `
+        <article class="card store-card">
+          <div class="store-head">
+            <div class="store-mark">${escapeHtml(store.name.slice(0, 1))}</div>
+            <div class="store-title-wrap">
+              <div class="store-title">${escapeHtml(store.name)}</div>
+              <div class="store-sub">${escapeHtml(store.business_hours || '营业时间待更新')} · 累计销量 ${store.sales}</div>
+            </div>
+            ${badge(store.status)}
+          </div>
+          <div class="store-meta">${escapeHtml(store.address)}</div>
+          <div class="store-desc">${escapeHtml(store.description || '这家店还没有填写简介')}</div>
+          <div class="card-actions">
+            <span class="muted small">${open ? '可进店点餐' : '暂不接单'}</span>
+            <button class="btn btn-primary btn-sm" data-action="open-store" data-id="${escapeHtml(store.store_id)}">进入店铺</button>
+          </div>
+        </article>`;
+    }).join('')
+    : emptyHtml('没有找到符合条件的商家', '试试更换关键词，或清空搜索条件');
+  setMain(`
+    <div class="page">
+      <div class="page-head">
+        <div><h1 class="page-title">选择商家</h1><p class="page-sub">共 ${stores.length} 家店铺，点进店铺后再挑选菜品</p></div>
+      </div>
+      <form class="toolbar" data-form="store-filter">
+        <span class="toolbar-label">搜索商家</span>
+        <input class="input grow" name="keyword" placeholder="店铺名称或地址" value="${escapeHtml(state.menu.storeKeyword)}">
+        <button class="btn btn-primary" type="submit">查询</button>
+        <button class="btn" type="button" data-action="reset-stores">重置</button>
+      </form>
+      <div class="grid grid-3">${cards}</div>
+    </div>`);
+}
+
+async function loadCustomerStore(storeId) {
+  const [store, categories, dishes] = await Promise.all([
+    rpc('catalog', 'get_store', [storeId]),
+    rpc('catalog', 'list_categories', [storeId]),
+    rpc('catalog', 'search_dishes', [state.menu.keyword, state.menu.categoryId || null, state.menu.sort, storeId]),
+  ]);
   state.categories = categories;
   state.menuDishes = dishes;
   const categoryOptions = [
     '<option value="">全部分类</option>',
-    ...categories.map((category) => {
-      const store = state.storeMap[category.store_id];
-      const label = store ? `${store.name} · ${category.name}` : category.name;
-      return `<option value="${escapeHtml(category.category_id)}" ${selected(state.menu.categoryId, category.category_id)}>${escapeHtml(label)}</option>`;
-    }),
+    ...categories.map((category) => (
+      `<option value="${escapeHtml(category.category_id)}" ${selected(state.menu.categoryId, category.category_id)}>${escapeHtml(category.name)}</option>`
+    )),
   ].join('');
   const sortOptions = [
     ['default', '综合排序'],
@@ -607,12 +657,12 @@ async function loadCustomerMenu() {
           <div class="dish-head">
             <div>
               <div class="dish-title">${escapeHtml(dish.name)}</div>
-              <div class="dish-store">${escapeHtml(dish.store_name || '')}</div>
+              <div class="dish-store">${escapeHtml(dish.category_name || '')}</div>
             </div>
             ${badge(availabilityText(dish))}
           </div>
           <div class="price">${money(dish.price)}</div>
-          <div class="dish-meta">${escapeHtml(dish.category_name || '')} · 销量 ${dish.sales} · 库存 ${dish.stock}</div>
+          <div class="dish-meta">销量 ${dish.sales} · 库存 ${dish.stock}</div>
           <div class="dish-desc">${escapeHtml(dish.description || '暂无描述')}</div>
           <div class="card-actions">
             <button class="btn btn-sm" data-action="dish-detail" data-id="${escapeHtml(dish.dish_id)}">查看详情</button>
@@ -620,15 +670,29 @@ async function loadCustomerMenu() {
           </div>
         </article>`;
     }).join('')
-    : emptyHtml('没有找到符合条件的菜品', '试试更换关键词或分类');
+    : emptyHtml('这家店暂时没有符合条件的菜品', '试试更换关键词或分类');
   setMain(`
     <div class="page">
-      <div class="page-head">
-        <div><h1 class="page-title">菜品查询</h1><p class="page-sub">共 ${dishes.length} 个结果</p></div>
+      <div class="crumbs">
+        <button class="btn btn-sm btn-ghost" data-action="back-stores">← 返回商家列表</button>
+        <span class="muted small">${escapeHtml(store.name)}</span>
       </div>
-      <form class="toolbar" data-form="menu-filter">
-        <span class="toolbar-label">搜索</span>
-        <input class="input grow" name="keyword" placeholder="菜品、店铺或分类" value="${escapeHtml(state.menu.keyword)}">
+      <div class="card card-pad store-hero">
+        <div class="store-head">
+          <div class="store-mark store-mark-lg">${escapeHtml(store.name.slice(0, 1))}</div>
+          <div class="store-title-wrap">
+            <div class="store-title store-title-lg">${escapeHtml(store.name)}</div>
+            <div class="store-sub">${escapeHtml(store.business_hours || '营业时间待更新')} · 累计销量 ${store.sales}</div>
+          </div>
+          ${badge(store.status)}
+        </div>
+        <div class="store-meta">${escapeHtml(store.address)}</div>
+        <div class="store-desc">${escapeHtml(store.description || '这家店还没有填写简介')}</div>
+        ${store.status === '营业中' ? '' : '<p class="store-tip">该店铺当前不接单，菜品暂时无法下单。</p>'}
+      </div>
+      <form class="toolbar" data-form="store-menu-filter">
+        <span class="toolbar-label">搜索菜品</span>
+        <input class="input grow" name="keyword" placeholder="菜品名称" value="${escapeHtml(state.menu.keyword)}">
         <span class="toolbar-label">分类</span>
         <select class="select" name="category">${categoryOptions}</select>
         <span class="toolbar-label">排序</span>
@@ -636,6 +700,7 @@ async function loadCustomerMenu() {
         <button class="btn btn-primary" type="submit">查询</button>
         <button class="btn" type="button" data-action="reset-menu">重置</button>
       </form>
+      <p class="page-sub">共 ${dishes.length} 道菜品</p>
       <div class="grid grid-3">${cards}</div>
     </div>`);
 }
@@ -1378,8 +1443,23 @@ const ACTIONS = {
     if (account) account.value = DEMO_ACCOUNTS[data.role] || '';
   },
   'logout': async () => { await logout(); },
+  'open-store': async (data) => {
+    state.menu.keyword = '';
+    state.menu.categoryId = '';
+    state.menu.sort = 'default';
+    location.hash = `menu/${data.id}`;
+  },
+  'back-stores': async () => {
+    location.hash = 'menu';
+  },
+  'reset-stores': async () => {
+    state.menu.storeKeyword = '';
+    await loadCustomerMenu();
+  },
   'reset-menu': async () => {
-    state.menu = { keyword: '', categoryId: '', sort: 'default' };
+    state.menu.keyword = '';
+    state.menu.categoryId = '';
+    state.menu.sort = 'default';
     await loadCustomerMenu();
   },
   'dish-detail': async (data) => {
@@ -1552,7 +1632,11 @@ const ACTIONS = {
 };
 
 const FORMS = {
-  'menu-filter': async (form) => {
+  'store-filter': async (form) => {
+    state.menu.storeKeyword = String(form.get('keyword') || '').trim();
+    await loadCustomerMenu();
+  },
+  'store-menu-filter': async (form) => {
     state.menu.keyword = String(form.get('keyword') || '').trim();
     state.menu.categoryId = String(form.get('category') || '');
     state.menu.sort = String(form.get('sort') || 'default');

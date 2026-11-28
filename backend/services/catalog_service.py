@@ -58,8 +58,14 @@ class CatalogService:
         keyword: str = "",
         category_id: str | None = None,
         sort: str = "default",
+        store_id: str | None = None,
     ) -> list[Dish]:
-        return self.dishes.search(keyword=keyword, category_id=category_id, sort=sort)
+        return self.dishes.search(
+            keyword=keyword,
+            category_id=category_id,
+            sort=sort,
+            store_id=store_id,
+        )
 
     def get_dish(self, dish_id: str) -> Dish:
         dish = self.dishes.get(dish_id)
