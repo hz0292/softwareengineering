@@ -49,6 +49,7 @@ _SERVICE_METHODS = {
         "search_dishes",
         "get_dish",
         "merchant_store",
+        "merchant_stores",
         "get_owned_store",
         "update_store",
         "set_business_status",
@@ -119,6 +120,7 @@ _ID_ARG_NAMES = {"customer_id", "merchant_id"}
 
 _CATALOG_MERCHANT_METHODS = {
     "merchant_store",
+    "merchant_stores",
     "get_owned_store",
     "update_store",
     "set_business_status",

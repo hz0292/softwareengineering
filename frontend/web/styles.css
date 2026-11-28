@@ -217,6 +217,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 .topbar-left, .topbar-right { display: flex; align-items: center; gap: 14px; }
 
+.store-switcher { display: flex; align-items: center; gap: 6px; }
+.store-switcher .muted { white-space: nowrap; }
+.select.select-sm { padding: 6px 9px; border-radius: 9px; font-size: 12px; }
+
 .brand-mini { display: flex; align-items: center; gap: 12px; }
 
 .brand-mini-mark {
@@ -566,6 +570,7 @@ td .btn + .btn { margin-left: 5px; }
   .login-card-inner { padding: 30px 24px; }
   .role-grid { grid-template-columns: 1fr; }
   .topbar-sub, .user-chip { display: none; }
+  .store-switcher .muted { display: none; }
   .brand-desc { font-size: 14px; }
   .brand-list { margin-top: 22px; }
   .page-title { font-size: 23px; }

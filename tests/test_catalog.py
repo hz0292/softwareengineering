@@ -11,6 +11,7 @@ from shared.domain.exceptions import (
     ValidationError,
 )
 from shared.domain.money import Money
+from shared.domain.models import Store
 from tests.base import ServiceTestCase
 
 
@@ -69,6 +70,32 @@ class CatalogQueryTest(ServiceTestCase):
         self.container.stores.update_status("s2", BusinessStatus.OPEN)
         stores = self.container.catalog.list_stores()
         self.assertEqual([store.store_id for store in stores], ["s2", "s1"])
+
+    def test_merchant_stores_lists_all_branches(self) -> None:
+        self.container.stores.add(
+            Store(
+                store_id="s6",
+                merchant_id="u_mer",
+                name="川味小馆（分店）",
+                business_hours="10:00-22:00",
+                contact="010-88880006",
+                status=BusinessStatus.OPEN,
+                sales=0,
+                address="朝阳区建国路100号",
+                region_code="朝阳区",
+                longitude=116.3980,
+                latitude=39.9085,
+                description="分店",
+            )
+        )
+        stores = self.container.catalog.merchant_stores(self.merchant.user_id)
+        self.assertEqual({store.store_id for store in stores}, {"s1", "s6"})
+        self.assertEqual(
+            self.container.catalog.merchant_store(self.merchant.user_id).store_id,
+            stores[0].store_id,
+        )
+        with self.assertRaises(NotFoundError):
+            self.container.catalog.merchant_stores("u_cust")
 
     def test_availability(self) -> None:
         self.assertTrue(self.container.catalog.get_dish("d1").is_available)

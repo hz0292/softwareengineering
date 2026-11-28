@@ -80,11 +80,15 @@ class CatalogService:
 
     # ---------- 商家维护 ----------
 
-    def merchant_store(self, merchant_id: str) -> Store:
+    def merchant_stores(self, merchant_id: str) -> list[Store]:
+        """返回商家名下的全部店铺，按名称排序。"""
         stores = self.stores.list_by_merchant(merchant_id)
         if not stores:
             raise NotFoundError("当前商家尚未创建店铺")
-        return stores[0]
+        return stores
+
+    def merchant_store(self, merchant_id: str) -> Store:
+        return self.merchant_stores(merchant_id)[0]
 
     def get_owned_store(self, merchant_id: str, store_id: str) -> Store:
         store = self.get_store(store_id)

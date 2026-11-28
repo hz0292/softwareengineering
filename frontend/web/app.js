@@ -64,6 +64,7 @@ const state = {
   selectedAddressId: null,
   customerOrders: { keyword: '', status: '', from: '', to: '' },
   merchantOrders: { keyword: '', status: '' },
+  merchantStores: [],
   merchantStore: null,
   merchantDishes: [],
   merchantCategories: [],
@@ -313,6 +314,8 @@ function restoreSession() {
 function clearSession() {
   state.token = null;
   state.user = null;
+  state.merchantStores = [];
+  state.merchantStore = null;
   sessionStorage.removeItem(SESSION_KEY);
 }
 
@@ -521,6 +524,7 @@ function renderShell() {
           </div>
         </div>
         <div class="topbar-right">
+          ${state.user.role === '商家' ? '<div class="store-switcher" id="store-switcher"></div>' : ''}
           <span class="user-chip">${escapeHtml(state.user.role)} · ${escapeHtml(displayName(state.user.name))}</span>
           <button class="btn btn-ghost btn-sm" data-action="logout">退出登录</button>
         </div>
@@ -536,6 +540,7 @@ function renderShell() {
     node.addEventListener('click', () => { location.hash = ''; });
   });
   renderCurrentView();
+  void refreshStoreSwitcher();
 }
 
 function roleSubtitle() {
@@ -890,9 +895,45 @@ async function loadCustomerOrders() {
 /* 商家 - 店铺                                                         */
 /* ------------------------------------------------------------------ */
 
+async function ensureMerchantStores() {
+  if (!state.merchantStores.length) {
+    state.merchantStores = await rpc('catalog', 'merchant_stores', [state.user.user_id]);
+  }
+  if (!state.merchantStore || !state.merchantStores.some((item) => item.store_id === state.merchantStore.store_id)) {
+    state.merchantStore = state.merchantStores[0] || null;
+  }
+  return state.merchantStores;
+}
+
+async function ensureMerchantStore() {
+  await ensureMerchantStores();
+  if (!state.merchantStore) throw new Error('当前商家尚未创建店铺');
+  return state.merchantStore;
+}
+
+async function refreshStoreSwitcher() {
+  if (!state.user || state.user.role !== '商家') return;
+  try {
+    await ensureMerchantStores();
+  } catch (error) {
+    handleError(error);
+    return;
+  }
+  const host = document.getElementById('store-switcher');
+  if (!host) return;
+  if (!state.merchantStores.length) {
+    host.innerHTML = '<span class="muted small">尚未创建店铺</span>';
+    return;
+  }
+  host.innerHTML = `
+    <label class="muted small" for="merchant-store-select">当前店铺</label>
+    <select class="select select-sm" id="merchant-store-select">
+      ${state.merchantStores.map((store) => `<option value="${escapeHtml(store.store_id)}" ${selected(state.merchantStore ? state.merchantStore.store_id : '', store.store_id)}>${escapeHtml(store.name)}</option>`).join('')}
+    </select>`;
+}
+
 async function loadMerchantStore() {
-  const store = await rpc('catalog', 'merchant_store', [state.user.user_id]);
-  state.merchantStore = store;
+  const store = await ensureMerchantStore();
   const ranges = await rpc('catalog', 'list_ranges', [store.store_id]);
   const statusOptions = ['营业中', '暂停营业', '已关店']
     .map((item) => `<option ${selected(store.status, item)}>${item}</option>`).join('');
@@ -942,8 +983,7 @@ async function loadMerchantStore() {
 /* ------------------------------------------------------------------ */
 
 async function loadMerchantDishes() {
-  const store = state.merchantStore || await rpc('catalog', 'merchant_store', [state.user.user_id]);
-  state.merchantStore = store;
+  const store = await ensureMerchantStore();
   const [categories, dishes] = await Promise.all([
     rpc('catalog', 'list_categories', [store.store_id]),
     rpc('catalog', 'list_merchant_dishes', [state.user.user_id, store.store_id]),
@@ -983,8 +1023,7 @@ async function loadMerchantDishes() {
 /* ------------------------------------------------------------------ */
 
 async function loadMerchantOrders() {
-  const store = state.merchantStore || await rpc('catalog', 'merchant_store', [state.user.user_id]);
-  state.merchantStore = store;
+  const store = await ensureMerchantStore();
   const status = state.merchantOrders.status ? enumArg('OrderStatus', state.merchantOrders.status) : null;
   const [orders, counts] = await Promise.all([
     rpc('order', 'list_store_orders', [USER, store.store_id, status, state.merchantOrders.keyword]),
@@ -1770,6 +1809,14 @@ document.addEventListener('submit', (event) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && modalRoot.innerHTML) closeModal();
+});
+
+document.addEventListener('change', (event) => {
+  if (!event.target || event.target.id !== 'merchant-store-select') return;
+  const store = state.merchantStores.find((item) => item.store_id === event.target.value);
+  if (!store) return;
+  state.merchantStore = store;
+  void renderCurrentView();
 });
 
 window.addEventListener('hashchange', () => {

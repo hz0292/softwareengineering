@@ -118,6 +118,9 @@ python main.py --reset
 | 管理员 | `admin` |
 
 登录页会列出以上全部账号，点击账号即可自动填入账号、角色与密码。
+商家账号若拥有多家店铺（例如 `merchant1` 同时经营建国路店和大望路店），
+登录后可在顶部「当前店铺」下拉框中切换，店铺信息、菜品管理和订单处理
+会一起切换到所选店铺。
 
 ## 前后端边界
 
@@ -199,7 +202,7 @@ python scripts/smoke_flow.py
 python -m pylint backend frontend shared tests scripts main.py
 ```
 
-当前检查结果：142 个测试通过，Pylint 10.00/10。
+当前检查结果：143 个测试通过，Pylint 10.00/10。
 
 ## 设计说明
 
