@@ -192,6 +192,15 @@ class ApiAuthorizationTest(ApiTestCase):
         with self.assertRaises(PermissionDeniedError):
             self.client.order.list_store_orders(self.client.user, "s2")
 
+    def test_delete_dish_requires_merchant(self) -> None:
+        self.login_api("customer1", UserRole.CUSTOMER)
+        with self.assertRaises(PermissionDeniedError):
+            self.client.catalog.delete_dish(self.client.user, "d1")
+        self.login_api("merchant1", UserRole.MERCHANT)
+        self.client.catalog.delete_dish(self.client.user, "d1")
+        with self.assertRaises(NotFoundError):
+            self.client.catalog.get_dish("d1")
+
     def test_unknown_service_and_private_method(self) -> None:
         self.login_api("customer1", UserRole.CUSTOMER)
         with self.assertRaises(NotFoundError):

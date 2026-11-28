@@ -5,6 +5,7 @@ const modalRoot = document.getElementById('modal-root');
 const toastRoot = document.getElementById('toast-root');
 
 const SESSION_KEY = 'waimai_web_session';
+const DISH_NAME_MAX = 30;
 const USER = { __user__: true };
 const DEMO_ACCOUNTS = {
   '顾客': 'customer1',
@@ -956,6 +957,7 @@ async function loadMerchantDishes() {
         <button class="btn btn-sm" data-action="dish-shelf" data-id="${escapeHtml(dish.dish_id)}" data-value="${dish.shelf_status === '已上架' ? '已下架' : '已上架'}">${dish.shelf_status === '已上架' ? '下架' : '上架'}</button>
         <button class="btn btn-sm" data-action="dish-soldout" data-id="${escapeHtml(dish.dish_id)}" data-value="${dish.sold_out ? '0' : '1'}">${dish.sold_out ? '恢复可售' : '标记售罄'}</button>
         <button class="btn btn-sm" data-action="dish-stock" data-id="${escapeHtml(dish.dish_id)}" data-stock="${dish.stock}">改库存</button>
+        <button class="btn btn-sm btn-danger" data-action="dish-delete" data-id="${escapeHtml(dish.dish_id)}">删除</button>
       </td>
     </tr>`).join('') : `<tr><td colspan="8" class="table-empty">还没有菜品，先添加一道吧</td></tr>`;
   setMain(`
@@ -1310,7 +1312,7 @@ function openDishEditor(dish = null) {
   openModal(
     dish ? '编辑菜品' : '新增菜品',
     `<input type="hidden" name="dish_id" value="${escapeHtml(dish ? dish.dish_id : '')}">
-     <div class="form-field"><label>菜品名称</label><input class="input" name="name" value="${escapeHtml(dish ? dish.name : '')}" required></div>
+     <div class="form-field"><label>菜品名称（最多 ${DISH_NAME_MAX} 个字符）</label><input class="input" name="name" maxlength="${DISH_NAME_MAX}" value="${escapeHtml(dish ? dish.name : '')}" required></div>
      <div class="grid grid-2">
        <div class="form-field"><label>分类</label><select class="select" name="category_id">${categoryOptions}</select></div>
        <div class="form-field"><label>单价（元）</label><input class="input" name="price" type="number" min="0.01" step="0.01" value="${moneyYuan(dish ? dish.price : null)}" required></div>
@@ -1321,12 +1323,21 @@ function openDishEditor(dish = null) {
     {
       submitText: '保存菜品',
       onSubmit: async (form) => {
+        const name = String(form.get('name') || '').trim();
+        if (!name) {
+          toast('请填写菜品名称', 'error');
+          return;
+        }
+        if (name.length > DISH_NAME_MAX) {
+          toast(`菜品名称最多 ${DISH_NAME_MAX} 个字符`, 'error');
+          return;
+        }
         const price = Math.round(Number(form.get('price') || 0) * 100);
         await rpc('catalog', 'save_dish', [
           USER,
           store.store_id,
           String(form.get('category_id') || ''),
-          String(form.get('name') || '').trim(),
+          name,
           moneyArg(price),
           Number(form.get('stock') || 0),
           String(form.get('description') || '').trim(),
@@ -1585,6 +1596,15 @@ const ACTIONS = {
   'dish-stock': (data) => {
     const dish = state.merchantDishes.find((item) => item.dish_id === data.id);
     if (dish) openStockEditor(dish);
+  },
+  'dish-delete': async (data) => {
+    const dish = state.merchantDishes.find((item) => item.dish_id === data.id);
+    if (!dish) return;
+    const confirmed = window.confirm(`确认删除菜品「${dish.name}」？\n删除后会从菜单和顾客购物车中移除，历史订单不受影响。`);
+    if (!confirmed) return;
+    await rpc('catalog', 'delete_dish', [USER, data.id]);
+    toast('菜品已删除', 'success');
+    await loadMerchantDishes();
   },
   'add-range': () => openRangeEditor(),
   'delete-range': async (data) => {

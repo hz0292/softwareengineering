@@ -19,6 +19,9 @@ from shared.domain.ids import new_category_id, new_dish_id, new_range_id
 from shared.domain.models import Category, DeliveryRange, Dish, Store, User, now
 from shared.domain.money import Money
 
+MAX_DISH_NAME_LENGTH = 30
+"""菜品名称的最大字符数，前后端共用同一限制。"""
+
 
 class CatalogService:
     """店铺与菜品目录。"""
@@ -197,6 +200,10 @@ class CatalogService:
             raise ValidationError("请选择本店的有效分类")
         if not name.strip():
             raise ValidationError("菜品名称不能为空")
+        if len(name.strip()) > MAX_DISH_NAME_LENGTH:
+            raise ValidationError(
+                f"菜品名称不能超过 {MAX_DISH_NAME_LENGTH} 个字符"
+            )
         if price.cents <= 0:
             raise ValidationError("菜品单价必须大于 0")
         if stock < 0:
@@ -231,6 +238,12 @@ class CatalogService:
         dish.updated_at = now()
         self.dishes.update(dish)
         return dish
+
+    def delete_dish(self, merchant: User, dish_id: str) -> None:
+        """删除本店菜品；历史订单保留菜品快照，购物车中的对应条目会被清理。"""
+        dish = self.get_dish(dish_id)
+        self.get_owned_store(merchant.user_id, dish.store_id)
+        self.dishes.delete(dish_id, dish.store_id)
 
     def set_dish_shelf(
         self, merchant: User, dish_id: str, status: ShelfStatus

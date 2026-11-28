@@ -322,6 +322,15 @@ class DishRepository:
             ),
         )
 
+    def delete(self, dish_id: str, store_id: str) -> None:
+        """删除菜品，并清理购物车中的对应条目；历史订单保留菜品快照。"""
+        with self.db.transaction():
+            self.db.execute("DELETE FROM cart_items WHERE dish_id = ?", (dish_id,))
+            self.db.execute(
+                "DELETE FROM dishes WHERE dish_id = ? AND store_id = ?",
+                (dish_id, store_id),
+            )
+
     def set_shelf_status(self, dish_id: str, status: ShelfStatus) -> None:
         self.db.execute(
             "UPDATE dishes SET shelf_status = ?, updated_at = ? WHERE dish_id = ?",

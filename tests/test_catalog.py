@@ -236,6 +236,61 @@ class DishMaintenanceTest(ServiceTestCase):
         self.assertEqual(len(couriers), 2)
         self.assertTrue(all(item.role.value == "配送人员" for item in couriers))
 
+    def test_delete_dish(self) -> None:
+        order = self.place_default_order("d1", 1)
+        cart = self.add_to_cart("d1", 2, self.customer2)
+        self.container.catalog.delete_dish(self.merchant, "d1")
+        with self.assertRaises(NotFoundError):
+            self.container.catalog.get_dish("d1")
+        remaining = {dish.dish_id for dish in self.container.catalog.search_dishes()}
+        self.assertNotIn("d1", remaining)
+        self.assertEqual(self.container.carts.get_lines(cart.cart_id), [])
+        # 历史订单保留菜品快照，不随菜单删除而消失
+        items = self.container.orders.list_items(order.order_no)
+        self.assertEqual([item.dish_name for item in items], ["香辣牛肉面"])
+
+    def test_delete_dish_permission_and_missing(self) -> None:
+        with self.assertRaises(PermissionDeniedError):
+            self.container.catalog.delete_dish(self.merchant2, "d1")
+        with self.assertRaises(NotFoundError):
+            self.container.catalog.delete_dish(self.merchant, "missing")
+
+    def test_dish_name_length(self) -> None:
+        longest = self.container.catalog.save_dish(
+            self.merchant,
+            "s1",
+            "c1",
+            "菜" * 30,
+            Money.from_yuan("1"),
+            1,
+            "",
+            ShelfStatus.ON_SHELF,
+        )
+        self.assertEqual(len(longest.name), 30)
+        with self.assertRaises(ValidationError):
+            self.container.catalog.save_dish(
+                self.merchant,
+                "s1",
+                "c1",
+                "菜" * 31,
+                Money.from_yuan("1"),
+                1,
+                "",
+                ShelfStatus.ON_SHELF,
+            )
+        with self.assertRaises(ValidationError):
+            self.container.catalog.save_dish(
+                self.merchant,
+                "s1",
+                "c1",
+                "菜" * 31,
+                Money.from_yuan("1"),
+                1,
+                "",
+                ShelfStatus.ON_SHELF,
+                "d1",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
