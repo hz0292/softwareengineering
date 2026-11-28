@@ -44,6 +44,7 @@ class ServiceTestCase(unittest.TestCase):
         self.courier = self.login("courier1", UserRole.COURIER)
         self.courier2 = self.login("courier2", UserRole.COURIER)
         self.admin = self.login("admin", UserRole.ADMIN)
+        self.admin2 = self.login("admin2", UserRole.ADMIN)
 
     def tearDown(self) -> None:
         self.container.close()
@@ -61,6 +62,7 @@ class ServiceTestCase(unittest.TestCase):
             ("u_cour", "courier1", "李明", "13600000021", UserRole.COURIER),
             ("u_cour2", "courier2", "王芳", "13600000022", UserRole.COURIER),
             ("u_admin", "admin", "赵敏", "13500000031", UserRole.ADMIN),
+            ("u_admin2", "admin2", "钱进", "13500000032", UserRole.ADMIN),
         ]
         for user_id, account, name, phone, role in users:
             self.container.users.add(

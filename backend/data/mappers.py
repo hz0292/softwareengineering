@@ -9,6 +9,8 @@ import sqlite3
 from datetime import datetime
 
 from shared.domain.enums import (
+    AccountRequestSource,
+    AccountRequestStatus,
     AllocationMethod,
     BusinessStatus,
     DeliveryStatus,
@@ -19,6 +21,7 @@ from shared.domain.enums import (
     UserRole,
 )
 from shared.domain.models import (
+    AccountRequest,
     Address,
     Cart,
     Category,
@@ -271,4 +274,24 @@ def row_to_log(row: sqlite3.Row) -> OperationLog:
         action=row["action"],
         result=row["result"],
         reason=row["reason"],
+    )
+
+
+def row_to_account_request(row: sqlite3.Row) -> AccountRequest:
+    return AccountRequest(
+        request_id=row["request_id"],
+        account=row["account"],
+        name=row["name"],
+        phone=row["phone"],
+        role=UserRole.from_value(row["role"]),
+        source=AccountRequestSource.from_value(row["source"]),
+        status=AccountRequestStatus.from_value(row["status"]),
+        created_at=parse_datetime(row["created_at"]) or datetime.now(),
+        requester_id=row["requester_id"],
+        requester_name=row["requester_name"],
+        reviewed_by=row["reviewed_by"],
+        reviewed_by_name=row["reviewed_by_name"],
+        reviewed_at=parse_datetime(row["reviewed_at"]),
+        review_note=row["review_note"],
+        password_hash=row["password_hash"],
     )

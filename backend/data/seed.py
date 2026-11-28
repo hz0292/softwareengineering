@@ -37,6 +37,7 @@ _USERS = [
     ("u_cour1", "courier1", "李明", "13600000021", UserRole.COURIER),
     ("u_cour2", "courier2", "王芳", "13600000022", UserRole.COURIER),
     ("u_admin", "admin", "赵敏", "13500000031", UserRole.ADMIN),
+    ("u_admin2", "admin2", "钱进", "13500000032", UserRole.ADMIN),
 ]
 
 _ADDRESSES = [

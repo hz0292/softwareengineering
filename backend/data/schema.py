@@ -15,6 +15,24 @@ CREATE TABLE IF NOT EXISTS users (
     created_at    TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS account_requests (
+    request_id      TEXT PRIMARY KEY,
+    account         TEXT NOT NULL,
+    name            TEXT NOT NULL,
+    phone           TEXT NOT NULL,
+    role            TEXT NOT NULL,
+    password_hash   TEXT NOT NULL,
+    source          TEXT NOT NULL,
+    requester_id    TEXT REFERENCES users(user_id),
+    requester_name  TEXT NOT NULL DEFAULT '',
+    status          TEXT NOT NULL,
+    created_at      TEXT NOT NULL,
+    reviewed_by     TEXT REFERENCES users(user_id),
+    reviewed_by_name TEXT NOT NULL DEFAULT '',
+    reviewed_at     TEXT,
+    review_note     TEXT NOT NULL DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS addresses (
     address_id  TEXT PRIMARY KEY,
     customer_id TEXT NOT NULL REFERENCES users(user_id),
@@ -203,4 +221,6 @@ CREATE INDEX IF NOT EXISTS idx_tasks_courier ON delivery_tasks(courier_id, statu
 CREATE INDEX IF NOT EXISTS idx_status_changes_order ON order_status_changes(order_no);
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_logs_time ON operation_logs(operated_at);
+CREATE INDEX IF NOT EXISTS idx_account_requests_status ON account_requests(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_account_requests_account ON account_requests(account, status);
 """

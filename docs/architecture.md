@@ -72,7 +72,7 @@
 | `frontend/web` | 布局、交互、展示、错误提示 | 数据库、事务、业务规则 |
 | `frontend/api_client` | Python HTTP 调用、令牌、JSON 还原（测试/脚本用） | 业务判断 |
 | `backend/api` | 认证、角色白名单、请求校验 | 界面渲染 |
-| `backend/services` | 订单状态机、退款、配送、统计 | 界面布局 |
+| `backend/services` | 订单状态机、退款、配送、统计、注册审批 | 界面布局 |
 | `backend/data` | SQLite、仓储、事务、种子数据 | HTTP |
 | `shared/domain` | 领域对象、枚举、异常、金额 | 进程/网络 |
 
@@ -86,7 +86,10 @@
   - `admin` 服务只允许平台管理员；
   - `delivery` 服务只允许骑手；
   - `cart`、`account` 服务只允许顾客；
-  - 商家写操作只允许商家。
+  - 商家写操作只允许商家；
+  - `registration` 服务只允许平台管理员，且管理员不能审批自己提交的账号申请。
+- `/api/register` 与 `/api/apply` 是公开接口，不需要令牌：
+  顾客注册立即生效；商家/骑手申请进入待审批状态。
 - 即使客户端伪造 `customer_id`/`merchant_id`，后端也会用当前登录用户的 ID 覆盖。
 
 ## 为什么保留 shared 层

@@ -13,7 +13,7 @@ const DEMO_ACCOUNTS = {
   '顾客': ['customer1', 'customer2'],
   '商家': ['merchant1', 'merchant2', 'merchant3', 'merchant4'],
   '配送人员': ['courier1', 'courier2'],
-  '平台管理员': ['admin'],
+  '平台管理员': ['admin', 'admin2'],
 };
 
 const NAV = {
@@ -32,6 +32,7 @@ const NAV = {
     { id: 'tasks', label: '我的配送任务' },
   ],
   '平台管理员': [
+    { id: 'accounts', label: '账号管理' },
     { id: 'supervision', label: '店铺与菜品监管' },
     { id: 'audit', label: '订单与日志' },
     { id: 'stats', label: '统计汇总' },
@@ -48,6 +49,7 @@ const ROLE_TITLE = {
 const state = {
   token: null,
   user: null,
+  authView: 'login',
   nav: [],
   current: '',
   viewToken: 0,
@@ -74,6 +76,7 @@ const state = {
   admin: { storeKeyword: '', dishKeyword: '', storeId: '', shelf: '' },
   adminStores: [],
   adminDishes: [],
+  adminAccountRequests: [],
   audit: { keyword: '', status: '', from: '', to: '' },
   stats: { from: '', to: '' },
 };
@@ -425,6 +428,12 @@ function renderLogin() {
   state.user = null;
   state.token = null;
   state.nav = [];
+  const view = state.authView || 'login';
+  const panel = view === 'register'
+    ? renderRegisterPanel()
+    : view === 'apply'
+      ? renderApplyPanel()
+      : renderLoginPanel();
   appEl.innerHTML = `
     <div class="login-page">
       <section class="brand-panel">
@@ -444,60 +453,214 @@ function renderLogin() {
       <section class="login-side">
         <div class="login-card">
           <div class="accent-line"></div>
-          <div class="login-card-inner">
-            <h1>欢迎回来</h1>
-            <p class="sub">登录后继续处理今天的订单</p>
-            <form id="login-form">
-              <div class="form-field">
-                <label for="login-account">账号</label>
-                <input class="input" id="login-account" name="account" autocomplete="username" value="${escapeHtml(DEMO_ACCOUNTS[state.loginRole][0] || '')}">
-              </div>
-              <div class="form-field">
-                <label for="login-password">密码</label>
-                <input class="input" id="login-password" name="password" type="password" autocomplete="current-password" value="${DEMO_PASSWORD}">
-              </div>
-              <div class="form-field">
-                <label>登录角色</label>
-                <div class="role-grid" id="role-grid">
-                  ${Object.keys(NAV).map((role) => `
-                    <button type="button" class="role-option ${role === state.loginRole ? 'active' : ''}" data-action="select-role" data-role="${escapeHtml(role)}">${escapeHtml(role)}</button>
-                  `).join('')}
-                </div>
-              </div>
-              <button type="submit" class="btn btn-primary btn-wide">登 录</button>
-            </form>
-            <div class="demo-box">
-              <strong>演示账号</strong>
-              <p class="demo-tip">点击账号自动填入 · 统一密码 ${DEMO_PASSWORD}</p>
-              ${Object.entries(DEMO_ACCOUNTS).map(([role, accounts]) => `
-                <div class="demo-row">
-                  <span class="demo-role">${escapeHtml(role)}</span>
-                  <div class="demo-accounts">
-                    ${accounts.map((account) => `<button type="button" class="demo-account" data-action="demo-account" data-role="${escapeHtml(role)}" data-account="${escapeHtml(account)}">${escapeHtml(account)}</button>`).join('')}
-                  </div>
-                </div>`).join('')}
-            </div>
-          </div>
+          <div class="login-card-inner">${panel}</div>
         </div>
       </section>
     </div>`;
-  document.getElementById('login-form').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const submit = event.currentTarget.querySelector('button[type="submit"]');
-    submit.disabled = true;
-    try {
-      await loginRequest(String(form.get('account') || ''), String(form.get('password') || ''), state.loginRole);
-      state.nav = NAV[state.user.role] || [];
-      state.current = state.nav[0] ? state.nav[0].id : '';
-      location.hash = state.current;
-      renderShell();
-    } catch (error) {
-      handleError(error);
-    } finally {
-      submit.disabled = false;
-    }
-  });
+  if (view === 'register') {
+    document.getElementById('register-form').addEventListener('submit', submitRegister);
+  } else if (view === 'apply') {
+    document.getElementById('apply-form').addEventListener('submit', submitApply);
+  } else {
+    document.getElementById('login-form').addEventListener('submit', submitLogin);
+  }
+}
+
+function renderLoginPanel() {
+  return `
+    <h1>欢迎回来</h1>
+    <p class="sub">登录后继续处理今天的订单</p>
+    <form id="login-form">
+      <div class="form-field">
+        <label for="login-account">账号</label>
+        <input class="input" id="login-account" name="account" autocomplete="username" value="${escapeHtml(DEMO_ACCOUNTS[state.loginRole][0] || '')}">
+      </div>
+      <div class="form-field">
+        <label for="login-password">密码</label>
+        <input class="input" id="login-password" name="password" type="password" autocomplete="current-password" value="${DEMO_PASSWORD}">
+      </div>
+      <div class="form-field">
+        <label>登录角色</label>
+        <div class="role-grid" id="role-grid">
+          ${Object.keys(NAV).map((role) => `
+            <button type="button" class="role-option ${role === state.loginRole ? 'active' : ''}" data-action="select-role" data-role="${escapeHtml(role)}">${escapeHtml(role)}</button>
+          `).join('')}
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-wide">登 录</button>
+    </form>
+    <p class="auth-switch">还没有顾客账号？<button type="button" class="link-btn" data-action="auth-register">立即注册</button></p>
+    <p class="auth-switch">商家 / 骑手？<button type="button" class="link-btn" data-action="auth-apply">提交入驻申请</button></p>
+    <div class="demo-box">
+      <strong>演示账号</strong>
+      <p class="demo-tip">点击账号自动填入 · 统一密码 ${DEMO_PASSWORD}</p>
+      ${Object.entries(DEMO_ACCOUNTS).map(([role, accounts]) => `
+        <div class="demo-row">
+          <span class="demo-role">${escapeHtml(role)}</span>
+          <div class="demo-accounts">
+            ${accounts.map((account) => `<button type="button" class="demo-account" data-action="demo-account" data-role="${escapeHtml(role)}" data-account="${escapeHtml(account)}">${escapeHtml(account)}</button>`).join('')}
+          </div>
+        </div>`).join('')}
+    </div>`;
+}
+
+function renderRegisterPanel() {
+  return `
+    <h1>注册顾客账号</h1>
+    <p class="sub">注册成功后自动登录，即可点餐、下单和跟踪订单</p>
+    <form id="register-form">
+      <div class="form-field">
+        <label for="reg-account">账号</label>
+        <input class="input" id="reg-account" name="account" maxlength="20" pattern="[a-z0-9_]{4,20}" title="4-20 位小写字母、数字或下划线" placeholder="4-20 位小写字母、数字或下划线" autocomplete="username" required>
+      </div>
+      <div class="form-field">
+        <label for="reg-name">姓名</label>
+        <input class="input" id="reg-name" name="name" maxlength="20" required>
+      </div>
+      <div class="form-field">
+        <label for="reg-phone">手机号</label>
+        <input class="input" id="reg-phone" name="phone" maxlength="11" pattern="1[0-9]{10}" title="请输入 11 位手机号" required>
+      </div>
+      <div class="form-field">
+        <label for="reg-password">密码</label>
+        <input class="input" id="reg-password" name="password" type="password" minlength="6" maxlength="32" required>
+      </div>
+      <div class="form-field">
+        <label for="reg-confirm">确认密码</label>
+        <input class="input" id="reg-confirm" name="confirm" type="password" minlength="6" maxlength="32" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-wide">注册并登录</button>
+    </form>
+    <p class="auth-switch">已有账号？<button type="button" class="link-btn" data-action="auth-login">返回登录</button></p>`;
+}
+
+function renderApplyPanel() {
+  return `
+    <h1>商家 / 骑手入驻申请</h1>
+    <p class="sub">提交后需平台管理员审批，通过后即可用该账号登录</p>
+    <form id="apply-form">
+      <div class="form-field">
+        <label for="apply-role">申请角色</label>
+        <select class="select" id="apply-role" name="role">
+          <option value="商家">商家</option>
+          <option value="配送人员">配送人员</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="apply-account">账号</label>
+        <input class="input" id="apply-account" name="account" maxlength="20" pattern="[a-z0-9_]{4,20}" title="4-20 位小写字母、数字或下划线" placeholder="4-20 位小写字母、数字或下划线" required>
+      </div>
+      <div class="form-field">
+        <label for="apply-name">姓名 / 店铺联系人</label>
+        <input class="input" id="apply-name" name="name" maxlength="20" required>
+      </div>
+      <div class="form-field">
+        <label for="apply-phone">手机号</label>
+        <input class="input" id="apply-phone" name="phone" maxlength="11" pattern="1[0-9]{10}" title="请输入 11 位手机号" required>
+      </div>
+      <div class="form-field">
+        <label for="apply-password">初始密码</label>
+        <input class="input" id="apply-password" name="password" type="password" minlength="6" maxlength="32" required>
+      </div>
+      <div class="form-field">
+        <label for="apply-confirm">确认密码</label>
+        <input class="input" id="apply-confirm" name="confirm" type="password" minlength="6" maxlength="32" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-wide">提交申请</button>
+    </form>
+    <p class="auth-switch">已有账号？<button type="button" class="link-btn" data-action="auth-login">返回登录</button></p>`;
+}
+
+async function submitLogin(event) {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  const submit = event.currentTarget.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    await loginRequest(String(form.get('account') || ''), String(form.get('password') || ''), state.loginRole);
+    state.nav = NAV[state.user.role] || [];
+    state.current = state.nav[0] ? state.nav[0].id : '';
+    location.hash = state.current;
+    renderShell();
+  } catch (error) {
+    handleError(error);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function submitRegister(event) {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  const password = String(form.get('password') || '');
+  if (password !== String(form.get('confirm') || '')) {
+    toast('两次输入的密码不一致', 'error');
+    return;
+  }
+  const submit = event.currentTarget.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const payload = await request('/api/register', {
+      method: 'POST',
+      body: {
+        account: String(form.get('account') || '').trim(),
+        password,
+        name: String(form.get('name') || '').trim(),
+        phone: String(form.get('phone') || '').trim(),
+      },
+    });
+    state.token = payload.token;
+    state.user = decode(payload.user);
+    persistSession();
+    state.authView = 'login';
+    state.nav = NAV[state.user.role] || [];
+    state.current = state.nav[0] ? state.nav[0].id : '';
+    location.hash = state.current;
+    renderShell();
+    toast('注册成功，已自动登录', 'success');
+  } catch (error) {
+    handleError(error);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function submitApply(event) {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  const password = String(form.get('password') || '');
+  if (password !== String(form.get('confirm') || '')) {
+    toast('两次输入的密码不一致', 'error');
+    return;
+  }
+  const role = String(form.get('role') || '商家');
+  const account = String(form.get('account') || '').trim();
+  const submit = event.currentTarget.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    await request('/api/apply', {
+      method: 'POST',
+      body: {
+        account,
+        password,
+        name: String(form.get('name') || '').trim(),
+        phone: String(form.get('phone') || '').trim(),
+        role,
+      },
+    });
+    state.loginRole = role;
+    state.authView = 'login';
+    renderLogin();
+    const accountInput = document.getElementById('login-account');
+    const passwordInput = document.getElementById('login-password');
+    if (accountInput) accountInput.value = account;
+    if (passwordInput) passwordInput.value = password;
+    toast('申请已提交，审批通过后即可登录', 'success');
+  } catch (error) {
+    handleError(error);
+  } finally {
+    submit.disabled = false;
+  }
 }
 
 function renderShell() {
@@ -1145,6 +1308,76 @@ async function loadCourierTasks() {
 /* 管理员 - 监管                                                       */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* 管理员 - 账号管理                                                   */
+/* ------------------------------------------------------------------ */
+
+async function loadAdminAccounts() {
+  const requests = await rpc('registration', 'list_requests', [USER, null]);
+  state.adminAccountRequests = requests;
+  const pending = requests.filter((item) => item.status === '待审批');
+  const reviewed = requests.filter((item) => item.status !== '待审批').slice(0, 12);
+  const roleOptions = ['顾客', '商家', '配送人员', '平台管理员']
+    .map((role) => `<option value="${role}">${role}</option>`).join('');
+  const pendingRows = pending.length ? pending.map((item) => {
+    const mine = item.source === '管理员创建' && item.requester_id === state.user.user_id;
+    const actions = mine
+      ? '<span class="muted small">等待其他管理员授权</span>'
+      : `<button class="btn btn-sm btn-primary" data-action="account-request-approve" data-id="${escapeHtml(item.request_id)}">通过</button>
+         <button class="btn btn-sm btn-danger" data-action="account-request-reject" data-id="${escapeHtml(item.request_id)}">拒绝</button>`;
+    return `
+      <tr>
+        <td>${formatTime(item.created_at)}</td>
+        <td class="mono">${escapeHtml(item.account)}</td>
+        <td>${escapeHtml(item.name)}</td>
+        <td>${escapeHtml(item.role)}</td>
+        <td>${badge(item.source)}</td>
+        <td>${escapeHtml(item.requester_name || '公开申请')}</td>
+        <td>${badge(item.status)}</td>
+        <td>${actions}</td>
+      </tr>`;
+  }).join('') : `<tr><td colspan="8" class="table-empty">没有待审批的申请</td></tr>`;
+  const reviewedRows = reviewed.length ? reviewed.map((item) => `
+    <tr>
+      <td>${formatTime(item.reviewed_at)}</td>
+      <td class="mono">${escapeHtml(item.account)}</td>
+      <td>${escapeHtml(item.role)}</td>
+      <td>${badge(item.status)}</td>
+      <td>${escapeHtml(item.reviewed_by_name || '—')}</td>
+      <td>${escapeHtml(item.review_note || '—')}</td>
+    </tr>`).join('') : `<tr><td colspan="6" class="table-empty">还没有已处理的申请</td></tr>`;
+  setMain(`
+    <div class="page">
+      <div class="page-head"><div><h1 class="page-title">账号管理</h1><p class="page-sub">顾客可自助注册；商家、骑手与管理员账号需另一位管理员审批后创建</p></div></div>
+      <form class="card card-pad mb-12" data-form="account-request-create">
+        <div class="section-title">提交创建账号申请</div>
+        <p class="muted small">提交后需另一名平台管理员审批；商家账号通过后会自动创建一家默认店铺。</p>
+        <div class="grid grid-2 mt-12">
+          <div class="form-field"><label>角色</label><select class="select" name="role">${roleOptions}</select></div>
+          <div class="form-field"><label>账号</label><input class="input" name="account" maxlength="20" pattern="[a-z0-9_]{4,20}" placeholder="4-20 位小写字母、数字或下划线" required></div>
+          <div class="form-field"><label>姓名</label><input class="input" name="name" maxlength="20" required></div>
+          <div class="form-field"><label>手机号</label><input class="input" name="phone" maxlength="11" pattern="1[0-9]{10}" required></div>
+          <div class="form-field"><label>初始密码</label><input class="input" name="password" type="password" minlength="6" maxlength="32" required></div>
+        </div>
+        <button class="btn btn-primary" type="submit">提交申请</button>
+      </form>
+      <div class="card card-pad mb-12">
+        <div class="section-title">待审批申请</div>
+        <div class="table-wrap" style="border:0"><table>
+          <thead><tr><th>提交时间</th><th>账号</th><th>姓名</th><th>角色</th><th>来源</th><th>申请人</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody>${pendingRows}</tbody>
+        </table></div>
+      </div>
+      <div class="card card-pad">
+        <div class="section-title">最近处理记录</div>
+        <div class="table-wrap" style="border:0"><table>
+          <thead><tr><th>处理时间</th><th>账号</th><th>角色</th><th>结果</th><th>审批人</th><th>备注</th></tr></thead>
+          <tbody>${reviewedRows}</tbody>
+        </table></div>
+      </div>
+    </div>`);
+}
+
 async function loadAdminSupervision() {
   const shelf = state.admin.shelf ? enumArg('ShelfStatus', state.admin.shelf) : null;
   const [stores, dishes] = await Promise.all([
@@ -1498,6 +1731,18 @@ const ACTIONS = {
     if (account) account.value = data.account;
     if (password) password.value = DEMO_PASSWORD;
   },
+  'auth-register': () => {
+    state.authView = 'register';
+    renderLogin();
+  },
+  'auth-apply': () => {
+    state.authView = 'apply';
+    renderLogin();
+  },
+  'auth-login': () => {
+    state.authView = 'login';
+    renderLogin();
+  },
   'logout': async () => { await logout(); },
   'open-store': async (data) => {
     state.menu.keyword = '';
@@ -1690,6 +1935,27 @@ const ACTIONS = {
     state.admin.storeId = data.id;
     await loadAdminSupervision();
   },
+  'account-request-approve': async (data) => {
+    const item = state.adminAccountRequests.find((request) => request.request_id === data.id);
+    if (!item) return;
+    if (!window.confirm(`确认通过账号「${item.account}」的申请？`)) return;
+    const user = await rpc('registration', 'approve_request', [USER, data.id]);
+    toast(`账号 ${user.account} 已创建`, 'success');
+    await loadAdminAccounts();
+  },
+  'account-request-reject': async (data) => {
+    const item = state.adminAccountRequests.find((request) => request.request_id === data.id);
+    if (!item) return;
+    const reason = await promptText(`拒绝账号申请 · ${item.account}`, '拒绝原因', '');
+    if (reason === null) return;
+    if (!reason.trim()) {
+      toast('请填写拒绝原因', 'error');
+      return;
+    }
+    await rpc('registration', 'reject_request', [USER, data.id, reason.trim()]);
+    toast('申请已拒绝', 'success');
+    await loadAdminAccounts();
+  },
 };
 
 const FORMS = {
@@ -1746,6 +2012,23 @@ const FORMS = {
     state.taskFilter = String(form.get('status') || '');
     await loadCourierTasks();
   },
+  'account-request-create': async (form) => {
+    const password = String(form.get('password') || '');
+    if (password.length < 6) {
+      toast('密码至少 6 位', 'error');
+      return;
+    }
+    await rpc('registration', 'request_account', [
+      USER,
+      String(form.get('account') || '').trim(),
+      password,
+      String(form.get('name') || '').trim(),
+      String(form.get('phone') || '').trim(),
+      enumArg('UserRole', String(form.get('role') || '顾客')),
+    ]);
+    toast('申请已提交，等待其他管理员授权', 'success');
+    await loadAdminAccounts();
+  },
   'admin-supervision-filter': async (form) => {
     state.admin.storeKeyword = String(form.get('store_keyword') || '').trim();
     state.admin.dishKeyword = String(form.get('dish_keyword') || '').trim();
@@ -1771,7 +2054,7 @@ const VIEW_RENDERERS = {
   '顾客': { menu: loadCustomerMenu, cart: loadCustomerCart, orders: loadCustomerOrders },
   '商家': { store: loadMerchantStore, dishes: loadMerchantDishes, orders: loadMerchantOrders },
   '配送人员': { hall: loadCourierHall, tasks: loadCourierTasks },
-  '平台管理员': { supervision: loadAdminSupervision, audit: loadAdminAudit, stats: loadAdminStats },
+  '平台管理员': { accounts: loadAdminAccounts, supervision: loadAdminSupervision, audit: loadAdminAudit, stats: loadAdminStats },
 };
 
 /* ------------------------------------------------------------------ */

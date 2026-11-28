@@ -115,12 +115,22 @@ python main.py --reset
 | 顾客 | `customer1` / `customer2` |
 | 商家 | `merchant1` / `merchant2` / `merchant3` / `merchant4` |
 | 骑手 | `courier1` / `courier2` |
-| 管理员 | `admin` |
+| 管理员 | `admin` / `admin2` |
 
 登录页会列出以上全部账号，点击账号即可自动填入账号、角色与密码。
 商家账号若拥有多家店铺（例如 `merchant1` 同时经营建国路店和大望路店），
 登录后可在顶部「当前店铺」下拉框中切换，店铺信息、菜品管理和订单处理
 会一起切换到所选店铺。
+
+## 注册与账号审批
+
+- **顾客**：登录页点「立即注册」，填写账号、姓名、手机号、密码后立即创建并自动登录。
+- **商家 / 骑手**：登录页点「提交入驻申请」，资料进入待审批状态；平台管理员在
+  「账号管理」中通过后创建账号。商家账号会自动获得一家默认店铺和默认分类。
+- **管理员创建账号**：在「账号管理」提交创建申请，必须由**另一位**管理员审批；
+  提交人不能审批自己的申请。
+- **格式要求**：账号为 4-20 位小写字母、数字或下划线；密码 6-32 位；手机号 11 位。
+- 演示数据提供 `admin` 与 `admin2` 两名管理员，方便演示双人审批。
 
 ## 前后端边界
 
@@ -132,8 +142,8 @@ python main.py --reset
 
 ### 后端
 
-- `backend/api.py`：登录、令牌认证、白名单 RPC、角色校验。
-- `backend/services/`：订单状态机、支付退款、配送、监管、统计。
+- `backend/api.py`：登录、注册、令牌认证、白名单 RPC、角色校验。
+- `backend/services/`：订单状态机、支付退款、配送、监管、统计、注册审批。
 - `backend/data/`：SQLite 仓储、事务、演示数据。
 - 后端不导入 `frontend`，只输出 JSON 并托管静态文件。
 
@@ -149,6 +159,8 @@ python main.py --reset
 |---|---|---|
 | GET | `/api/health` | 健康检查 |
 | POST | `/api/login` | 账号密码登录，返回令牌和用户 |
+| POST | `/api/register` | 顾客自助注册，成功即返回令牌 |
+| POST | `/api/apply` | 商家 / 骑手提交入驻申请，等待管理员审批 |
 | POST | `/api/logout` | 注销当前令牌 |
 | POST | `/api/rpc` | 白名单业务方法调用 |
 
@@ -202,7 +214,7 @@ python scripts/smoke_flow.py
 python -m pylint backend frontend shared tests scripts main.py
 ```
 
-当前检查结果：143 个测试通过，Pylint 10.00/10。
+当前检查结果：159 个测试通过，Pylint 10.00/10。
 
 ## 设计说明
 

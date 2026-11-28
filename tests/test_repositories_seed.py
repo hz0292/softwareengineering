@@ -116,7 +116,7 @@ class SeedDataTest(unittest.TestCase):
     def test_seed_counts_and_login(self) -> None:
         container = ServiceContainer.create(self.db_path, seed=True)
         try:
-            self.assertEqual(container.db.scalar("SELECT COUNT(*) FROM users"), 9)
+            self.assertEqual(container.db.scalar("SELECT COUNT(*) FROM users"), 10)
             self.assertEqual(container.db.scalar("SELECT COUNT(*) FROM stores"), 5)
             self.assertEqual(container.db.scalar("SELECT COUNT(*) FROM dishes"), 20)
             self.assertEqual(container.db.scalar("SELECT COUNT(*) FROM orders"), 16)
@@ -158,7 +158,7 @@ class SeedDataTest(unittest.TestCase):
             self.assertIsNone(
                 db.scalar("SELECT user_id FROM users WHERE user_id = 'u_extra'")
             )
-            self.assertEqual(db.scalar("SELECT COUNT(*) FROM users"), 9)
+            self.assertEqual(db.scalar("SELECT COUNT(*) FROM users"), 10)
         finally:
             db.close()
 

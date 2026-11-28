@@ -12,6 +12,8 @@ from decimal import Decimal
 from math import asin, cos, radians, sin, sqrt
 
 from shared.domain.enums import (
+    AccountRequestSource,
+    AccountRequestStatus,
     AllocationMethod,
     BusinessStatus,
     DeliveryStatus,
@@ -51,6 +53,27 @@ class User:
     @property
     def is_customer(self) -> bool:
         return self.role is UserRole.CUSTOMER
+
+
+@dataclass
+class AccountRequest:
+    """待审批的账号申请；``password_hash`` 不会通过 JSON 暴露。"""
+
+    request_id: str
+    account: str
+    name: str
+    phone: str
+    role: UserRole
+    source: AccountRequestSource
+    status: AccountRequestStatus
+    created_at: datetime = field(default_factory=now)
+    requester_id: str | None = None
+    requester_name: str = ""
+    reviewed_by: str | None = None
+    reviewed_by_name: str = ""
+    reviewed_at: datetime | None = None
+    review_note: str = ""
+    password_hash: str = ""
 
 
 @dataclass

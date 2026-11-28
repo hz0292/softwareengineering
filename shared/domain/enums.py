@@ -186,3 +186,32 @@ class DishSupervisionAction(str, Enum):
 
     OFF_SHELF = "下架菜品"
     ON_SHELF = "恢复上架"
+
+
+class AccountRequestStatus(str, Enum):
+    """账号申请状态。"""
+
+    PENDING = "待审批"
+    APPROVED = "已通过"
+    REJECTED = "已拒绝"
+
+    @classmethod
+    def from_value(cls, value: str) -> "AccountRequestStatus":
+        for item in cls:
+            if item.value == value:
+                return item
+        raise ValueError(f"未知账号申请状态：{value}")
+
+
+class AccountRequestSource(str, Enum):
+    """账号申请来源。"""
+
+    PUBLIC = "公开申请"
+    ADMIN = "管理员创建"
+
+    @classmethod
+    def from_value(cls, value: str) -> "AccountRequestSource":
+        for item in cls:
+            if item.value == value:
+                return item
+        raise ValueError(f"未知账号申请来源：{value}")

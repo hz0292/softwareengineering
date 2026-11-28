@@ -258,5 +258,79 @@ class ApiAdministrationTest(ApiTestCase):
             customer.close()
 
 
+class ApiRegistrationTest(ApiTestCase):
+    def _post(self, path: str, payload: dict) -> dict:
+        request = urllib.request.Request(
+            f"{self.server.base_url}{path}",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=5) as response:
+            self.assertEqual(response.status, 200)
+            return json.loads(response.read().decode("utf-8"))
+
+    def test_customer_register_returns_working_token(self) -> None:
+        data = self._post(
+            "/api/register",
+            {
+                "account": "api_guest",
+                "password": "secret1",
+                "name": "接口顾客",
+                "phone": "13800000090",
+            },
+        )
+        self.assertEqual(data["user"]["role"]["value"], "顾客")
+        client = ApiClient(self.server.base_url)
+        try:
+            client.token = data["token"]
+            self.assertTrue(client.catalog.list_stores())
+        finally:
+            client.close()
+
+    def test_merchant_apply_and_admin_approval(self) -> None:
+        data = self._post(
+            "/api/apply",
+            {
+                "account": "api_shop",
+                "password": "secret1",
+                "name": "接口店主",
+                "phone": "13800000091",
+                "role": "商家",
+            },
+        )
+        self.assertEqual(data["status"], "pending")
+        self.assertNotIn("password_hash", data["request"])
+        request_id = data["request"]["request_id"]
+
+        self.login_api("admin", UserRole.ADMIN)
+        user = self.client.registration.approve_request(
+            self.client.user, request_id
+        )
+        self.assertEqual(user.role, UserRole.MERCHANT)
+
+        merchant = ApiClient(self.server.base_url)
+        try:
+            login = merchant.auth.login("api_shop", "secret1", UserRole.MERCHANT)
+            self.assertEqual(login.user_id, user.user_id)
+        finally:
+            merchant.close()
+
+    def test_admin_cannot_approve_own_request(self) -> None:
+        self.login_api("admin", UserRole.ADMIN)
+        request = self.client.registration.request_account(
+            self.client.user,
+            "api_admin3",
+            "secret1",
+            "接口管理员",
+            "13800000089",
+            UserRole.ADMIN,
+        )
+        with self.assertRaises(PermissionDeniedError):
+            self.client.registration.approve_request(
+                self.client.user, request.request_id
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

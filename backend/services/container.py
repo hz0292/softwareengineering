@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from backend.data.audit_repo import NotificationRepository, OperationLogRepository
+from backend.data.account_request_repo import AccountRequestRepository
 from backend.data.cart_repo import CartRepository
 from backend.data.catalog_repo import (
     CategoryRepository,
@@ -35,6 +36,7 @@ from backend.services.delivery_service import DeliveryService
 from backend.services.notification_service import NotificationService
 from backend.services.order_service import OrderService
 from backend.services.payment_service import PaymentService
+from backend.services.registration_service import RegistrationService
 from backend.services.stats_service import StatsService
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -59,6 +61,7 @@ class ServiceContainer:
     tasks: DeliveryTaskRepository
     notifications_repo: NotificationRepository
     logs_repo: OperationLogRepository
+    account_requests: AccountRequestRepository
     audit: AuditService
     notice: NotificationService
     auth: AuthService
@@ -70,6 +73,7 @@ class ServiceContainer:
     delivery: DeliveryService
     admin: AdminService
     stats: StatsService
+    registration: RegistrationService
 
     @classmethod
     def create(
@@ -96,6 +100,7 @@ class ServiceContainer:
         tasks = DeliveryTaskRepository(db)
         notifications_repo = NotificationRepository(db)
         logs_repo = OperationLogRepository(db)
+        account_requests = AccountRequestRepository(db)
         audit = AuditService(logs_repo)
         notice = NotificationService(notifications_repo)
         auth = AuthService(users)
@@ -123,6 +128,9 @@ class ServiceContainer:
         )
         admin = AdminService(stores, dishes, orders, users, logs_repo, audit, notice)
         stats = StatsService(orders, refunds)
+        registration = RegistrationService(
+            db, users, stores, categories, account_requests, audit, notice
+        )
         return cls(
             db=db,
             users=users,
@@ -138,6 +146,7 @@ class ServiceContainer:
             tasks=tasks,
             notifications_repo=notifications_repo,
             logs_repo=logs_repo,
+            account_requests=account_requests,
             audit=audit,
             notice=notice,
             auth=auth,
@@ -149,6 +158,7 @@ class ServiceContainer:
             delivery=delivery,
             admin=admin,
             stats=stats,
+            registration=registration,
         )
 
     def close(self) -> None:

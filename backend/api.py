@@ -28,7 +28,7 @@ from shared.wire import decode, encode
 
 AUTH_USER = object()
 
-_SERVICES = ("auth", "account", "catalog", "cart", "order", "delivery", "admin", "stats")
+_SERVICES = ("auth", "account", "catalog", "cart", "order", "delivery", "admin", "stats", "registration")
 _REPOSITORIES = ("users", "dishes", "orders")
 
 _SERVICE_METHODS = {
@@ -108,6 +108,12 @@ _SERVICE_METHODS = {
         "list_logs",
     },
     "stats": {"summary", "default_range"},
+    "registration": {
+        "list_requests",
+        "request_account",
+        "approve_request",
+        "reject_request",
+    },
 }
 _REPOSITORY_METHODS = {
     "users": {"get"},
@@ -170,6 +176,10 @@ class RpcRouter:
             return {"status": "ok"}
         if method == "POST" and path == "/api/login":
             return self._login(payload or {})
+        if method == "POST" and path == "/api/register":
+            return self._register(payload or {})
+        if method == "POST" and path == "/api/apply":
+            return self._apply(payload or {})
         if method == "POST" and path == "/api/logout":
             self._logout(headers)
             return {"status": "ok"}
@@ -190,11 +200,46 @@ class RpcRouter:
         try:
             with self._lock:
                 user = self.container.auth.login(account, password, role)
-                token = secrets.token_urlsafe(32)
-                self._tokens[token] = user.user_id
+                token = self._issue_token(user)
         except DomainError as exc:
             raise _api_error(exc) from exc
         return {"token": token, "user": encode(user)}
+
+    def _register(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """顾客自助注册，成功后直接返回登录令牌。"""
+        try:
+            with self._lock:
+                user = self.container.registration.register_customer(
+                    str(payload.get("account", "")),
+                    str(payload.get("password", "")),
+                    str(payload.get("name", "")),
+                    str(payload.get("phone", "")),
+                )
+                token = self._issue_token(user)
+        except DomainError as exc:
+            raise _api_error(exc) from exc
+        return {"token": token, "user": encode(user)}
+
+    def _apply(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """商家或骑手提交入驻申请，返回待审批记录。"""
+        try:
+            with self._lock:
+                request = self.container.registration.apply_account(
+                    str(payload.get("account", "")),
+                    str(payload.get("password", "")),
+                    str(payload.get("name", "")),
+                    str(payload.get("phone", "")),
+                    str(payload.get("role", "")),
+                )
+        except DomainError as exc:
+            raise _api_error(exc) from exc
+        return {"status": "pending", "request": encode(request)}
+
+    def _issue_token(self, user: User) -> str:
+        """调用方需持有 ``self._lock``。"""
+        token = secrets.token_urlsafe(32)
+        self._tokens[token] = user.user_id
+        return token
 
     def _logout(self, headers: dict[str, str]) -> None:
         token = _bearer_token(headers)
@@ -256,6 +301,8 @@ class RpcRouter:
             require = role is UserRole.COURIER
         elif service_name == "stats":
             require = method_name == "default_range" or role is UserRole.ADMIN
+        elif service_name == "registration":
+            require = role is UserRole.ADMIN
         elif service_name == "users":
             require = role is UserRole.ADMIN
         elif service_name == "dishes":
