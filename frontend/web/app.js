@@ -507,7 +507,6 @@ function renderLoginPanel() {
 function renderRegisterPanel() {
   return `
     <h1>注册顾客账号</h1>
-    <p class="sub">注册成功后自动登录，即可点餐、下单和跟踪订单</p>
     <form id="register-form">
       <div class="form-field">
         <label for="reg-account">账号</label>
@@ -537,7 +536,6 @@ function renderRegisterPanel() {
 function renderApplyPanel() {
   return `
     <h1>商家 / 骑手入驻申请</h1>
-    <p class="sub">提交后需平台管理员审批，通过后即可用该账号登录</p>
     <form id="apply-form">
       <div class="form-field">
         <label for="apply-role">申请角色</label>
@@ -996,7 +994,6 @@ async function loadCustomerCart() {
           <div class="form-field mt-16"><label>支付方式</label><select class="select" id="pay-channel"><option>微信支付</option><option>支付宝</option><option>银行卡</option></select></div>
           <div class="form-field"><label>订单备注</label><input class="input" id="order-remark" placeholder="例如：少辣、不要香菜"></div>
           <button class="btn btn-primary btn-wide" data-action="place-order" data-cart="${escapeHtml(state.selectedCartId || '')}" ${!quote || errors.length || !state.selectedAddressId ? 'disabled' : ''}>提交订单</button>
-          <p class="muted small mt-8">提交后自动模拟支付，订单进入商家待接单列表。</p>
         </aside>
       </div>
     </div>`);
@@ -1129,7 +1126,6 @@ async function loadMerchantStore() {
         <div>
           <form class="card card-pad" data-form="store-status" data-store="${escapeHtml(store.store_id)}">
             <div class="section-title">营业状态</div>
-            <p class="muted small">暂停营业只影响新订单，已生成订单继续处理。</p>
             <div class="flex mt-12"><select class="select" name="status" style="max-width:180px">${statusOptions}</select><button class="btn btn-primary" type="submit">更新状态</button></div>
           </form>
           <div class="card mt-16">
@@ -1258,11 +1254,11 @@ async function loadCourierHall() {
       <div class="task-actions"><span class="muted small">${Number(item.task.distance_km).toFixed(2)} km · ${item.item_count} 件 · ${formatTime(item.order.created_at)}</span><button class="btn btn-primary btn-sm" data-action="grab-task" data-order="${escapeHtml(item.order.order_no)}" ${busy ? 'disabled' : ''}>抢单</button></div>
     </article>`).join('') : emptyHtml('当前没有开放抢单的订单', '稍后再来看看');
   const busyNotice = busy
-    ? '<div class="card card-pad mb-12"><strong>你还有进行中的配送任务</strong><p class="muted small">一个骑手同一时间只能接一单，完成当前订单后才能抢新单。</p></div>'
+    ? '<div class="card card-pad mb-12"><strong>你还有进行中的配送任务</strong></div>'
     : '';
   setMain(`
     <div class="page">
-      <div class="page-head"><div><h1 class="page-title">抢单大厅</h1><p class="page-sub">仅展示已出餐订单，先到先得 · 同一时间只能接一单</p></div></div>
+      <div class="page-head"><div><h1 class="page-title">抢单大厅</h1><p class="page-sub">仅展示已出餐订单，先到先得</p></div></div>
       ${busyNotice}
       <form class="toolbar" data-form="hall-filter">
         <span class="toolbar-label">区域</span><select class="select" name="area">${areaOptions}</select>
@@ -1341,10 +1337,9 @@ async function loadAdminAccounts() {
     </tr>`).join('') : `<tr><td colspan="6" class="table-empty">还没有已处理的申请</td></tr>`;
   setMain(`
     <div class="page">
-      <div class="page-head"><div><h1 class="page-title">账号管理</h1><p class="page-sub">顾客可自助注册；商家 / 骑手入驻申请由管理员审批；管理员账号由管理员直接创建</p></div></div>
+      <div class="page-head"><div><h1 class="page-title">账号管理</h1></div></div>
       <form class="card card-pad mb-12" data-form="account-request-create">
         <div class="section-title">创建管理员账号</div>
-        <p class="muted small">管理员账号不能自助申请；填写后立即创建，无需另一位管理员审批。</p>
         <div class="grid grid-2 mt-12">
           <div class="form-field"><label>角色</label><input class="input" value="平台管理员" disabled></div>
           <div class="form-field"><label>账号</label><input class="input" name="account" maxlength="20" pattern="[a-z0-9_]{4,20}" placeholder="4-20 位小写字母、数字或下划线" required></div>
@@ -1637,8 +1632,7 @@ async function openReadyOrder(orderNo) {
   openModal(
     `出餐并安排配送 · ${orderNo}`,
     `<div class="form-field"><label>配送方式</label><select class="select" name="method"><option value="抢单">开放抢单</option><option value="商家指派">指派骑手</option></select></div>
-     <div class="form-field" id="courier-field" style="display:none"><label>指派骑手</label><select class="select" name="courier_id">${couriers.map((courier) => `<option value="${escapeHtml(courier.user_id)}">${escapeHtml(courier.name)}</option>`).join('')}</select></div>
-     <p class="muted small">开放抢单会创建待分配任务；指派会直接进入待取餐。</p>`,
+     <div class="form-field" id="courier-field" style="display:none"><label>指派骑手</label><select class="select" name="courier_id">${couriers.map((courier) => `<option value="${escapeHtml(courier.user_id)}">${escapeHtml(courier.name)}</option>`).join('')}</select></div>`,
     {
       submitText: '确认出餐',
       onSubmit: async (form) => {
