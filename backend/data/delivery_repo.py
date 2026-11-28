@@ -112,7 +112,8 @@ class DeliveryTaskRepository:
             f"""
             SELECT * FROM delivery_tasks
             WHERE courier_id = ?{status_sql}
-            ORDER BY created_at DESC, rowid DESC
+            ORDER BY COALESCE(picked_at, accepted_at, created_at) DESC,
+                     created_at DESC, rowid DESC
             """,
             params,
         )

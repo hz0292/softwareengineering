@@ -114,6 +114,29 @@ class GrabFlowTest(DeliveryBaseTest):
         )
         self.assertEqual(delivering, [])
 
+    def test_my_tasks_sorted_by_latest_activity(self) -> None:
+        first = self.make_ready_order()
+        self.container.delivery.grab(self.courier, first.order_no)
+        self.container.delivery.pickup(self.courier, first.order_no)
+        self.container.delivery.deliver(self.courier, first.order_no)
+        second = self.make_ready_order()
+        self.container.delivery.grab(self.courier, second.order_no)
+        first_task = self.container.tasks.get_by_order(first.order_no)
+        second_task = self.container.tasks.get_by_order(second.order_no)
+        self.container.db.execute(
+            "UPDATE delivery_tasks SET picked_at = ? WHERE task_id = ?",
+            ("2026-01-01T09:00:00", first_task.task_id),
+        )
+        self.container.db.execute(
+            "UPDATE delivery_tasks SET accepted_at = ? WHERE task_id = ?",
+            ("2026-01-02T09:00:00", second_task.task_id),
+        )
+        tasks = self.container.delivery.my_tasks(self.courier)
+        self.assertEqual(
+            [item.task.order_no for item in tasks],
+            [second.order_no, first.order_no],
+        )
+
 
 class SingleActiveTaskTest(DeliveryBaseTest):
     """一个骑手同一时间只能持有一个进行中的配送任务。"""
