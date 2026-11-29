@@ -122,6 +122,11 @@ class DeliveryService:
         if order is None or order.status is not OrderStatus.PENDING_DELIVERY:
             raise ValidationError("订单当前不可抢单")
         with self.db.transaction():
+            # 进入写事务后再次确认，防止同一骑手并发抢两单都通过事务外的检查
+            if self.tasks.count_active_by_courier(courier.user_id) > 0:
+                raise ValidationError(
+                    "你还有进行中的配送任务，完成当前订单后才能抢新单"
+                )
             if not self.tasks.grab(task.task_id, courier.user_id):
                 raise ConcurrentUpdateError("该订单已被其他配送人员抢走")
             self.order_service.move_to_pending_pickup(

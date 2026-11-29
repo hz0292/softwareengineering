@@ -17,9 +17,9 @@ def new_id(prefix: str) -> str:
 
 
 def new_order_no(moment: datetime | None = None) -> str:
-    """生成订单号，例如 ``SO20261127123045123``。"""
+    """生成订单号，例如 ``SO20261127123045123456``（含微秒，避免同秒撞号）。"""
     moment = moment or datetime.now()
-    return f"SO{moment:%Y%m%d%H%M%S}{secrets.randbelow(1000):03d}"
+    return f"SO{moment:%Y%m%d%H%M%S}{moment.microsecond:06d}"
 
 
 def new_payment_id() -> str:
