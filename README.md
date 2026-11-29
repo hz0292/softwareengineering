@@ -12,6 +12,18 @@
 ## 目录结构
 
 ```text
+实验2_241220036_华胄/
+├── 外卖点餐与配送系统/       程序本体（可独立运行）
+└── 测试与脚本/               单元测试、仿真与统计脚本（不参与程序运行）
+    ├── run_tests.py            运行全部单元测试
+    ├── path_setup.py           把程序目录加入模块搜索路径
+    ├── tests/                  后端单元测试 + 前后端接口测试
+    └── scripts/                冒烟、用户仿真与代码统计脚本
+```
+
+程序本体：
+
+```text
 外卖点餐与配送系统/
 ├── frontend/                前端
 │   ├── api_client.py           Python HTTP 客户端（测试与脚本用）
@@ -26,8 +38,6 @@
 │   ├── domain/                 领域模型、枚举、异常、金额、状态机
 │   └── wire.py                 JSON 编解码协议
 ├── data/                    SQLite 数据库与后端日志
-├── tests/                   后端单元测试 + 前后端接口测试
-├── scripts/                 冒烟、用户仿真与代码统计脚本
 ├── main.py                  一键启动器（自动拉起后端 + 打开浏览器）
 └── .pylintrc                Pylint 配置
 ```
@@ -194,8 +204,11 @@ Authorization: Bearer <token>
 
 ## 测试与检查
 
+测试与开发脚本位于程序目录之外，先进入脚本目录：
+
 ```powershell
-python -m unittest discover -s tests -v
+cd ..\测试与脚本
+python run_tests.py
 ```
 
 覆盖内容：
@@ -206,14 +219,14 @@ python -m unittest discover -s tests -v
 联调冒烟：
 
 ```powershell
-python scripts/api_smoke.py
-python scripts/smoke_flow.py
+python scripts\api_smoke.py
+python scripts\smoke_flow.py
 ```
 
 用户行为仿真（独立开发工具，不参与程序运行）：
 
 ```powershell
-python scripts/simulate_users.py
+python scripts\simulate_users.py
 ```
 
 脚本在临时数据库和随机端口上启动独立后端，用 HTTP 客户端模拟顾客、商家、骑手、
@@ -223,13 +236,14 @@ python scripts/simulate_users.py
 代码规模统计：
 
 ```powershell
-python scripts/code_stats.py
+python scripts\code_stats.py
 ```
 
-代码风格：
+代码风格（回到程序目录）：
 
 ```powershell
-python -m pylint backend frontend shared tests scripts main.py
+cd ..\外卖点餐与配送系统
+python -m pylint backend frontend shared main.py
 ```
 
 当前检查结果：159 个测试通过，Pylint 10.00/10。
