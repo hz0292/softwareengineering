@@ -75,9 +75,8 @@ const state = {
   merchantCouriers: [],
   hall: { area: '', sort: 'distance' },
   taskFilter: '',
-  admin: { storeKeyword: '', dishKeyword: '', storeId: '', shelf: '' },
-  adminStores: [],
-  adminDishes: [],
+  admin: { storeKeyword: '', dishKeyword: '', shelf: '' },
+  adminStores: [],  adminDishes: [],
   adminAccountRequests: [],
   adminApprovals: [],
   audit: { keyword: '', status: '', from: '', to: '' },
@@ -1479,13 +1478,12 @@ async function loadAdminApprovals() {
 }
 
 async function loadAdminSupervision() {
-  const shelf = state.admin.shelf ? enumArg('ShelfStatus', state.admin.shelf) : null;
-  const [stores, dishes] = await Promise.all([
-    rpc('admin', 'list_stores', [state.admin.storeKeyword]),
-    rpc('admin', 'list_dishes', [state.admin.dishKeyword, state.admin.storeId || null, shelf]),
-  ]);
+  if (state.routeParam) {
+    await loadAdminStoreDetail(state.routeParam);
+    return;
+  }
+  const stores = await rpc('admin', 'list_stores', [state.admin.storeKeyword]);
   state.adminStores = stores;
-  state.adminDishes = dishes;
   const storeRows = stores.length ? stores.map((store) => `
     <tr>
       <td>${escapeHtml(store.name)}</td><td>${escapeHtml(store.merchant_id)}</td><td>${badge(store.status)}</td>
@@ -1497,26 +1495,63 @@ async function loadAdminSupervision() {
         <button class="btn btn-sm" data-action="supervise-store" data-id="${escapeHtml(store.store_id)}" data-value="恢复营业">恢复</button>
       </td>
     </tr>`).join('') : `<tr><td colspan="7" class="table-empty">没有店铺</td></tr>`;
-  const dishRows = dishes.length ? dishes.map((dish) => `
-    <tr>
-      <td>${escapeHtml(dish.name)}</td><td>${escapeHtml(dish.store_name || '')}</td><td>${escapeHtml(dish.category_name || '')}</td>
-      <td class="price-sm">${money(dish.price)}</td><td>${badge(dish.shelf_status)}</td><td>${dish.sold_out ? badge('售罄') : '否'}</td>
-      <td>${dish.sales}</td>
-      <td><button class="btn btn-sm" data-action="supervise-dish" data-id="${escapeHtml(dish.dish_id)}" data-value="${dish.shelf_status === '已上架' ? '下架菜品' : '恢复上架'}">${dish.shelf_status === '已上架' ? '下架' : '上架'}</button></td>
-    </tr>`).join('') : `<tr><td colspan="8" class="table-empty">没有菜品</td></tr>`;
-  const storeOptions = ['<option value="">全部店铺</option>', ...stores.map((store) => `<option value="${escapeHtml(store.store_id)}" ${selected(state.admin.storeId, store.store_id)}>${escapeHtml(store.name)}</option>`)].join('');
   setMain(`
     <div class="page">
       <div class="page-head"><div><h1 class="page-title">店铺与菜品监管</h1></div></div>
       <form class="toolbar" data-form="admin-supervision-filter">
         <span class="toolbar-label">店铺关键词</span><input class="input" name="store_keyword" value="${escapeHtml(state.admin.storeKeyword)}">
-        <span class="toolbar-label">菜品关键词</span><input class="input" name="dish_keyword" value="${escapeHtml(state.admin.dishKeyword)}">
-        <span class="toolbar-label">店铺</span><select class="select" name="store_id">${storeOptions}</select>
-        <span class="toolbar-label">上架状态</span><select class="select" name="shelf"><option value="">全部</option><option ${selected(state.admin.shelf, '已上架')}>已上架</option><option ${selected(state.admin.shelf, '已下架')}>已下架</option></select>
         <button class="btn btn-primary" type="submit">查询</button>
       </form>
-      <div class="card card-pad mb-12"><div class="section-title">店铺监管</div><div class="table-wrap" style="border:0"><table><thead><tr><th>店铺</th><th>商家</th><th>状态</th><th>累计销量</th><th>违规次数</th><th>地址</th><th>操作</th></tr></thead><tbody>${storeRows}</tbody></table></div></div>
-      <div class="card card-pad"><div class="section-title">菜品监管</div><div class="table-wrap" style="border:0"><table><thead><tr><th>菜品</th><th>店铺</th><th>分类</th><th>单价</th><th>上架</th><th>售罄</th><th>销量</th><th>操作</th></tr></thead><tbody>${dishRows}</tbody></table></div></div>
+      <div class="card card-pad"><div class="section-title">店铺监管</div><div class="table-wrap" style="border:0"><table><thead><tr><th>店铺</th><th>商家</th><th>状态</th><th>累计销量</th><th>违规次数</th><th>地址</th><th>操作</th></tr></thead><tbody>${storeRows}</tbody></table></div></div>
+    </div>`);
+}
+
+async function loadAdminStoreDetail(storeId) {
+  const shelf = state.admin.shelf ? enumArg('ShelfStatus', state.admin.shelf) : null;
+  const [store, dishes] = await Promise.all([
+    rpc('catalog', 'get_store', [storeId]),
+    rpc('admin', 'list_dishes', [state.admin.dishKeyword, storeId, shelf]),
+  ]);
+  state.adminDishes = dishes;
+  const dishRows = dishes.length ? dishes.map((dish) => `
+    <tr>
+      <td>${escapeHtml(dish.name)}</td><td>${escapeHtml(dish.category_name || '')}</td>
+      <td class="price-sm">${money(dish.price)}</td><td>${badge(dish.shelf_status)}</td><td>${dish.sold_out ? badge('售罄') : '否'}</td>
+      <td>${dish.sales}</td>
+      <td><button class="btn btn-sm" data-action="supervise-dish" data-id="${escapeHtml(dish.dish_id)}" data-value="${dish.shelf_status === '已上架' ? '下架菜品' : '恢复上架'}">${dish.shelf_status === '已上架' ? '下架' : '上架'}</button></td>
+    </tr>`).join('') : `<tr><td colspan="7" class="table-empty">该店铺还没有菜品</td></tr>`;
+  const shelfOptions = ['', '已上架', '已下架']
+    .map((item) => `<option value="${item}" ${selected(state.admin.shelf, item)}>${item || '全部'}</option>`).join('');
+  setMain(`
+    <div class="page">
+      <div class="page-head">
+        <div class="flex"><h1 class="page-title">${escapeHtml(store.name)}</h1>${badge(store.status)}</div>
+        <button class="btn" type="button" data-action="admin-store-back">返回店铺列表</button>
+      </div>
+      <div class="card card-pad mb-12">
+        <div class="section-title">店铺信息</div>
+        <div class="grid grid-2 mt-12">
+          <div><div class="muted small">商家账号</div><div class="mono">${escapeHtml(store.merchant_id)}</div></div>
+          <div><div class="muted small">区域 / 片区</div><div>${escapeHtml(store.region_code || '—')} · ${escapeHtml(store.area_name || '—')}</div></div>
+          <div><div class="muted small">店铺地址</div><div>${escapeHtml(store.address)}</div></div>
+          <div><div class="muted small">营业时间</div><div>${escapeHtml(store.business_hours || '—')}</div></div>
+          <div><div class="muted small">累计销量 / 违规次数</div><div>${store.sales} / ${store.violation_count}</div></div>
+          <div><div class="muted small">店铺处置</div><div class="flex">
+            <button class="btn btn-sm" data-action="supervise-store" data-id="${escapeHtml(store.store_id)}" data-value="暂停营业">暂停</button>
+            <button class="btn btn-sm btn-danger" data-action="supervise-store" data-id="${escapeHtml(store.store_id)}" data-value="关闭店铺">关店</button>
+            <button class="btn btn-sm" data-action="supervise-store" data-id="${escapeHtml(store.store_id)}" data-value="恢复营业">恢复</button>
+          </div></div>
+        </div>
+      </div>
+      <form class="toolbar" data-form="admin-store-dishes-filter">
+        <span class="toolbar-label">菜品关键词</span><input class="input" name="dish_keyword" value="${escapeHtml(state.admin.dishKeyword)}">
+        <span class="toolbar-label">上架状态</span><select class="select" name="shelf">${shelfOptions}</select>
+        <button class="btn btn-primary" type="submit">筛选</button>
+      </form>
+      <div class="card card-pad">
+        <div class="section-title">菜品监管</div>
+        <div class="table-wrap" style="border:0"><table><thead><tr><th>菜品</th><th>分类</th><th>单价</th><th>上架</th><th>售罄</th><th>销量</th><th>操作</th></tr></thead><tbody>${dishRows}</tbody></table></div>
+      </div>
     </div>`);
 }
 
@@ -2040,9 +2075,11 @@ const ACTIONS = {
     toast('菜品处置完成', 'success');
     await loadAdminSupervision();
   },
-  'admin-store-dishes': async (data) => {
-    state.admin.storeId = data.id;
-    await loadAdminSupervision();
+  'admin-store-dishes': (data) => {
+    location.hash = `supervision/${data.id}`;
+  },
+  'admin-store-back': () => {
+    location.hash = 'supervision';
   },
   'account-request-approve': async (data) => {
     const item = state.adminAccountRequests.find((request) => request.request_id === data.id);
@@ -2171,8 +2208,10 @@ const FORMS = {
   },
   'admin-supervision-filter': async (form) => {
     state.admin.storeKeyword = String(form.get('store_keyword') || '').trim();
+    await loadAdminSupervision();
+  },
+  'admin-store-dishes-filter': async (form) => {
     state.admin.dishKeyword = String(form.get('dish_keyword') || '').trim();
-    state.admin.storeId = String(form.get('store_id') || '');
     state.admin.shelf = String(form.get('shelf') || '');
     await loadAdminSupervision();
   },
