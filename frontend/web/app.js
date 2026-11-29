@@ -30,9 +30,11 @@ const NAV = {
   '配送人员': [
     { id: 'hall', label: '抢单大厅' },
     { id: 'tasks', label: '我的配送任务' },
+    { id: 'profile', label: '个人资料' },
   ],
   '平台管理员': [
     { id: 'accounts', label: '账号管理' },
+    { id: 'approvals', label: '资料审核' },
     { id: 'supervision', label: '店铺与菜品监管' },
     { id: 'audit', label: '订单与日志' },
     { id: 'stats', label: '统计汇总' },
@@ -77,6 +79,7 @@ const state = {
   adminStores: [],
   adminDishes: [],
   adminAccountRequests: [],
+  adminApprovals: [],
   audit: { keyword: '', status: '', from: '', to: '' },
   stats: { from: '', to: '' },
 };
@@ -1081,7 +1084,19 @@ async function refreshStoreSwitcher() {
 async function loadMerchantStore() {
   await refreshMerchantStores();
   const store = await ensureMerchantStore();
-  const ranges = await rpc('catalog', 'list_ranges', [store.store_id]);
+  const [ranges, pending] = await Promise.all([
+    rpc('catalog', 'list_ranges', [store.store_id]),
+    rpc('approval', 'store_pending', [USER, store.store_id]),
+  ]);
+  const view = pending ? { ...store, ...pending.payload } : store;
+  const pendingNotice = pending ? `
+    <div class="card card-pad mb-12 between">
+      <div>
+        <div class="section-title" style="margin:0">资料变更等待管理员审核</div>
+        <div class="muted small">${formatTime(pending.created_at)} 提交 · 审核通过后才会写入店铺档案并同步配送范围</div>
+      </div>
+      ${badge(pending.status)}
+    </div>` : '';
   const statusOptions = ['营业中', '暂停营业', '已关店']
     .map((item) => `<option ${selected(store.status, item)}>${item}</option>`).join('');
   const rangeRows = ranges.length ? ranges.map((item) => `
@@ -1095,21 +1110,22 @@ async function loadMerchantStore() {
       <div class="page-head">
         <div><h1 class="page-title">店铺信息</h1></div>
       </div>
+      ${pendingNotice}
       <div class="grid grid-2">
         <form class="card card-pad" data-form="store-save" data-store="${escapeHtml(store.store_id)}">
           <div class="section-title">店铺档案</div>
-          <div class="form-field"><label>店铺名称</label><input class="input" name="name" value="${escapeHtml(store.name)}" required></div>
-          <div class="form-field"><label>营业时间</label><input class="input" name="hours" value="${escapeHtml(store.business_hours)}"></div>
-          <div class="form-field"><label>联系方式</label><input class="input" name="contact" value="${escapeHtml(store.contact)}"></div>
-          <div class="form-field"><label>店铺地址</label><input class="input" name="address" value="${escapeHtml(store.address)}" required></div>
+          <div class="form-field"><label>店铺名称</label><input class="input" name="name" value="${escapeHtml(view.name)}" required></div>
+          <div class="form-field"><label>营业时间</label><input class="input" name="hours" value="${escapeHtml(view.business_hours)}"></div>
+          <div class="form-field"><label>联系方式</label><input class="input" name="contact" value="${escapeHtml(view.contact)}"></div>
+          <div class="form-field"><label>店铺地址</label><input class="input" name="address" value="${escapeHtml(view.address)}" required></div>
           <div class="grid grid-2">
-            <div class="form-field"><label>区域</label><input class="input" name="region" value="${escapeHtml(store.region_code)}" required></div>
-            <div class="form-field"><label>片区</label><input class="input" name="area" value="${escapeHtml(store.area_name || '')}" required></div>
-            <div class="form-field"><label>经度</label><input class="input" name="longitude" type="number" step="0.0001" value="${store.longitude || ''}"></div>
-            <div class="form-field"><label>纬度</label><input class="input" name="latitude" type="number" step="0.0001" value="${store.latitude || ''}"></div>
+            <div class="form-field"><label>区域</label><input class="input" name="region" value="${escapeHtml(view.region_code)}" required></div>
+            <div class="form-field"><label>片区</label><input class="input" name="area" value="${escapeHtml(view.area_name || '')}" required></div>
+            <div class="form-field"><label>经度</label><input class="input" name="longitude" type="number" step="0.0001" value="${view.longitude || ''}"></div>
+            <div class="form-field"><label>纬度</label><input class="input" name="latitude" type="number" step="0.0001" value="${view.latitude || ''}"></div>
           </div>
-          <div class="form-field"><label>店铺简介</label><textarea class="textarea" name="description">${escapeHtml(store.description || '')}</textarea></div>
-          <button class="btn btn-primary" type="submit">保存店铺档案</button>
+          <div class="form-field"><label>店铺简介</label><textarea class="textarea" name="description">${escapeHtml(view.description || '')}</textarea></div>
+          <button class="btn btn-primary" type="submit">提交修改审核</button>
         </form>
         <div>
           <form class="card card-pad" data-form="store-status" data-store="${escapeHtml(store.store_id)}">
@@ -1288,6 +1304,44 @@ async function loadCourierTasks() {
 }
 
 /* ------------------------------------------------------------------ */
+/* 骑手 - 个人资料                                                     */
+/* ------------------------------------------------------------------ */
+
+async function loadCourierProfile() {
+  const [profile, pending] = await Promise.all([
+    rpc('approval', 'current_profile', [USER]),
+    rpc('approval', 'courier_pending', [USER]),
+  ]);
+  state.user = { ...state.user, name: profile.name, phone: profile.phone };
+  const chip = document.querySelector('.user-chip');
+  if (chip) chip.textContent = `${profile.role} · ${displayName(profile.name)}`;
+  const view = pending ? { ...profile, ...pending.payload } : profile;
+  const pendingNotice = pending ? `
+    <div class="card card-pad mb-12 between">
+      <div>
+        <div class="section-title" style="margin:0">资料变更等待管理员审核</div>
+        <div class="muted small">${formatTime(pending.created_at)} 提交 · 审核通过后才会更新为：${escapeHtml(pending.payload.name)} / ${escapeHtml(pending.payload.phone)}</div>
+      </div>
+      ${badge(pending.status)}
+    </div>` : '';
+  setMain(`
+    <div class="page">
+      <div class="page-head"><div><h1 class="page-title">个人资料</h1></div></div>
+      ${pendingNotice}
+      <form class="card card-pad" data-form="courier-profile-save">
+        <div class="section-title">基本信息</div>
+        <div class="grid grid-2 mt-12">
+          <div class="form-field"><label>账号</label><input class="input" value="${escapeHtml(profile.account)}" disabled></div>
+          <div class="form-field"><label>角色</label><input class="input" value="${escapeHtml(profile.role)}" disabled></div>
+          <div class="form-field"><label>姓名</label><input class="input" name="name" maxlength="20" value="${escapeHtml(view.name)}" required></div>
+          <div class="form-field"><label>手机号</label><input class="input" name="phone" maxlength="11" pattern="1[0-9]{10}" value="${escapeHtml(view.phone)}" required></div>
+        </div>
+        <button class="btn btn-primary" type="submit">提交修改审核</button>
+      </form>
+    </div>`);
+}
+
+/* ------------------------------------------------------------------ */
 /* 管理员 - 监管                                                       */
 /* ------------------------------------------------------------------ */
 
@@ -1346,6 +1400,78 @@ async function loadAdminAccounts() {
         <div class="section-title">最近处理记录</div>
         <div class="table-wrap" style="border:0"><table>
           <thead><tr><th>处理时间</th><th>账号</th><th>角色</th><th>结果</th><th>审批人</th><th>备注</th></tr></thead>
+          <tbody>${reviewedRows}</tbody>
+        </table></div>
+      </div>
+    </div>`);
+}
+
+/* ------------------------------------------------------------------ */
+/* 管理员 - 资料审核                                                   */
+/* ------------------------------------------------------------------ */
+
+const PROFILE_FIELD_LABELS = {
+  name: '名称',
+  business_hours: '营业时间',
+  contact: '联系方式',
+  address: '地址',
+  region_code: '区域',
+  area_name: '片区',
+  longitude: '经度',
+  latitude: '纬度',
+  description: '简介',
+  phone: '手机号',
+};
+
+function profileDiff(item) {
+  const payload = item.payload || {};
+  const before = item.before || {};
+  const lines = Object.keys(payload)
+    .filter((key) => String(before[key] ?? '') !== String(payload[key] ?? ''))
+    .map((key) => `${PROFILE_FIELD_LABELS[key] || key}：${escapeHtml(before[key] ?? '—')} → ${escapeHtml(payload[key] ?? '—')}`);
+  return lines.length ? lines.join('<br>') : '无字段差异';
+}
+
+async function loadAdminApprovals() {
+  const requests = await rpc('approval', 'list_requests', [USER, null]);
+  state.adminApprovals = requests;
+  const pending = requests.filter((item) => item.status === '待审核');
+  const reviewed = requests.filter((item) => item.status !== '待审核').slice(0, 12);
+  const pendingRows = pending.length ? pending.map((item) => `
+      <tr>
+        <td>${formatTime(item.created_at)}</td>
+        <td>${escapeHtml(item.target_type)}</td>
+        <td>${escapeHtml(item.target_name)}</td>
+        <td>${escapeHtml(item.requester_name)}</td>
+        <td class="small">${profileDiff(item)}</td>
+        <td>
+          <button class="btn btn-sm btn-primary" data-action="approval-approve" data-id="${escapeHtml(item.request_id)}">通过</button>
+          <button class="btn btn-sm btn-danger" data-action="approval-reject" data-id="${escapeHtml(item.request_id)}">驳回</button>
+        </td>
+      </tr>`).join('') : `<tr><td colspan="6" class="table-empty">没有待审核的资料变更</td></tr>`;
+  const reviewedRows = reviewed.length ? reviewed.map((item) => `
+      <tr>
+        <td>${formatTime(item.reviewed_at)}</td>
+        <td>${escapeHtml(item.target_type)}</td>
+        <td>${escapeHtml(item.target_name)}</td>
+        <td>${badge(item.status)}</td>
+        <td>${escapeHtml(item.reviewed_by_name || '—')}</td>
+        <td class="small">${escapeHtml(item.review_note || '—')}</td>
+      </tr>`).join('') : `<tr><td colspan="6" class="table-empty">还没有已处理的资料变更</td></tr>`;
+  setMain(`
+    <div class="page">
+      <div class="page-head"><div><h1 class="page-title">资料审核</h1></div></div>
+      <div class="card card-pad mb-12">
+        <div class="section-title">待审核的店铺与骑手资料</div>
+        <div class="table-wrap" style="border:0"><table>
+          <thead><tr><th>提交时间</th><th>类型</th><th>对象</th><th>申请人</th><th>变更内容</th><th>操作</th></tr></thead>
+          <tbody>${pendingRows}</tbody>
+        </table></div>
+      </div>
+      <div class="card card-pad">
+        <div class="section-title">最近处理记录</div>
+        <div class="table-wrap" style="border:0"><table>
+          <thead><tr><th>处理时间</th><th>类型</th><th>对象</th><th>结果</th><th>审批人</th><th>备注</th></tr></thead>
           <tbody>${reviewedRows}</tbody>
         </table></div>
       </div>
@@ -1939,6 +2065,27 @@ const ACTIONS = {
     toast('申请已拒绝', 'success');
     await loadAdminAccounts();
   },
+  'approval-approve': async (data) => {
+    const item = state.adminApprovals.find((row) => row.request_id === data.id);
+    if (!item) return;
+    if (!window.confirm(`确认通过${item.target_type}「${item.target_name}」的资料变更？`)) return;
+    await rpc('approval', 'approve_request', [USER, data.id]);
+    toast('资料变更已通过', 'success');
+    await loadAdminApprovals();
+  },
+  'approval-reject': async (data) => {
+    const item = state.adminApprovals.find((row) => row.request_id === data.id);
+    if (!item) return;
+    const reason = await promptText(`驳回${item.target_type}资料变更 · ${item.target_name}`, '驳回原因', '');
+    if (reason === null) return;
+    if (!reason.trim()) {
+      toast('请填写驳回原因', 'error');
+      return;
+    }
+    await rpc('approval', 'reject_request', [USER, data.id, reason.trim()]);
+    toast('资料变更已驳回', 'success');
+    await loadAdminApprovals();
+  },
 };
 
 const FORMS = {
@@ -1961,7 +2108,7 @@ const FORMS = {
   },
   'store-save': async (form, node) => {
     const storeId = node.dataset.store;
-    await rpc('catalog', 'update_store', [
+    await rpc('approval', 'submit_store_change', [
       USER,
       storeId,
       String(form.get('name') || '').trim(),
@@ -1974,9 +2121,18 @@ const FORMS = {
       Number(form.get('latitude') || 0),
       String(form.get('description') || '').trim(),
     ]);
-    toast('店铺档案已保存', 'success');
+    toast('已提交，等待平台管理员审核', 'success');
     await loadMerchantStore();
     await refreshStoreSwitcher();
+  },
+  'courier-profile-save': async (form) => {
+    await rpc('approval', 'submit_courier_change', [
+      USER,
+      String(form.get('name') || '').trim(),
+      String(form.get('phone') || '').trim(),
+    ]);
+    toast('已提交，等待平台管理员审核', 'success');
+    await loadCourierProfile();
   },
   'store-status': async (form, node) => {
     await rpc('catalog', 'set_business_status', [USER, node.dataset.store, enumArg('BusinessStatus', String(form.get('status') || '营业中'))]);
@@ -2037,8 +2193,8 @@ const FORMS = {
 const VIEW_RENDERERS = {
   '顾客': { menu: loadCustomerMenu, cart: loadCustomerCart, orders: loadCustomerOrders },
   '商家': { store: loadMerchantStore, dishes: loadMerchantDishes, orders: loadMerchantOrders },
-  '配送人员': { hall: loadCourierHall, tasks: loadCourierTasks },
-  '平台管理员': { accounts: loadAdminAccounts, supervision: loadAdminSupervision, audit: loadAdminAudit, stats: loadAdminStats },
+  '配送人员': { hall: loadCourierHall, tasks: loadCourierTasks, profile: loadCourierProfile },
+  '平台管理员': { accounts: loadAdminAccounts, approvals: loadAdminApprovals, supervision: loadAdminSupervision, audit: loadAdminAudit, stats: loadAdminStats },
 };
 
 /* ------------------------------------------------------------------ */

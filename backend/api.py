@@ -28,7 +28,18 @@ from shared.wire import decode, encode
 
 AUTH_USER = object()
 
-_SERVICES = ("auth", "account", "catalog", "cart", "order", "delivery", "admin", "stats", "registration")
+_SERVICES = (
+    "auth",
+    "account",
+    "catalog",
+    "cart",
+    "order",
+    "delivery",
+    "admin",
+    "stats",
+    "registration",
+    "approval",
+)
 _REPOSITORIES = ("users", "dishes", "orders")
 
 _SERVICE_METHODS = {
@@ -51,7 +62,6 @@ _SERVICE_METHODS = {
         "merchant_store",
         "merchant_stores",
         "get_owned_store",
-        "update_store",
         "set_business_status",
         "list_ranges",
         "add_range",
@@ -114,6 +124,16 @@ _SERVICE_METHODS = {
         "approve_request",
         "reject_request",
     },
+    "approval": {
+        "submit_store_change",
+        "submit_courier_change",
+        "store_pending",
+        "courier_pending",
+        "current_profile",
+        "list_requests",
+        "approve_request",
+        "reject_request",
+    },
 }
 _REPOSITORY_METHODS = {
     "users": {"get"},
@@ -128,7 +148,6 @@ _CATALOG_MERCHANT_METHODS = {
     "merchant_store",
     "merchant_stores",
     "get_owned_store",
-    "update_store",
     "set_business_status",
     "add_range",
     "delete_range",
@@ -303,6 +322,8 @@ class RpcRouter:
             require = method_name == "default_range" or role is UserRole.ADMIN
         elif service_name == "registration":
             require = role is UserRole.ADMIN
+        elif service_name == "approval":
+            require = True  # 具体权限由 ApprovalService 校验
         elif service_name == "users":
             require = role is UserRole.ADMIN
         elif service_name == "dishes":

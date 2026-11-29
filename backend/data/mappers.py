@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import datetime
 
@@ -16,6 +17,8 @@ from shared.domain.enums import (
     DeliveryStatus,
     OrderStatus,
     PaymentStatus,
+    ProfileChangeStatus,
+    ProfileChangeTarget,
     RefundStatus,
     ShelfStatus,
     UserRole,
@@ -34,6 +37,7 @@ from shared.domain.models import (
     OrderItem,
     OrderStatusChange,
     PaymentRecord,
+    ProfileChangeRequest,
     RefundRecord,
     Store,
     User,
@@ -295,4 +299,34 @@ def row_to_account_request(row: sqlite3.Row) -> AccountRequest:
         reviewed_at=parse_datetime(row["reviewed_at"]),
         review_note=row["review_note"],
         password_hash=row["password_hash"],
+    )
+
+
+def _json_object(value: str | None) -> dict[str, object]:
+    """把数据库里的 JSON 文本还原为字典。"""
+    if not value:
+        return {}
+    try:
+        parsed = json.loads(value)
+    except (TypeError, ValueError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def row_to_profile_change(row: sqlite3.Row) -> ProfileChangeRequest:
+    return ProfileChangeRequest(
+        request_id=row["request_id"],
+        target_type=ProfileChangeTarget.from_value(row["target_type"]),
+        target_id=row["target_id"],
+        target_name=row["target_name"],
+        requester_id=row["requester_id"],
+        requester_name=row["requester_name"],
+        payload=_json_object(row["payload"]),
+        status=ProfileChangeStatus.from_value(row["status"]),
+        created_at=parse_datetime(row["created_at"]) or datetime.now(),
+        before=_json_object(row["before_snapshot"]),
+        reviewed_by=row["reviewed_by"],
+        reviewed_by_name=row["reviewed_by_name"],
+        reviewed_at=parse_datetime(row["reviewed_at"]),
+        review_note=row["review_note"],
     )

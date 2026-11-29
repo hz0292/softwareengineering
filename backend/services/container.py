@@ -24,10 +24,12 @@ from backend.data.order_repo import (
     PaymentRepository,
     RefundRepository,
 )
+from backend.data.profile_change_repo import ProfileChangeRepository
 from backend.data.seed import seed_demo_data
 from backend.data.user_repo import AddressRepository, UserRepository
 from backend.services.account_service import AccountService
 from backend.services.admin_service import AdminService
+from backend.services.approval_service import ApprovalService
 from backend.services.audit_service import AuditService
 from backend.services.auth_service import AuthService
 from backend.services.cart_service import CartService
@@ -62,6 +64,7 @@ class ServiceContainer:
     notifications_repo: NotificationRepository
     logs_repo: OperationLogRepository
     account_requests: AccountRequestRepository
+    profiles: ProfileChangeRepository
     audit: AuditService
     notice: NotificationService
     auth: AuthService
@@ -74,6 +77,7 @@ class ServiceContainer:
     admin: AdminService
     stats: StatsService
     registration: RegistrationService
+    approval: ApprovalService
 
     @classmethod
     def create(
@@ -101,6 +105,7 @@ class ServiceContainer:
         notifications_repo = NotificationRepository(db)
         logs_repo = OperationLogRepository(db)
         account_requests = AccountRequestRepository(db)
+        profiles = ProfileChangeRepository(db)
         audit = AuditService(logs_repo)
         notice = NotificationService(notifications_repo)
         auth = AuthService(users)
@@ -131,6 +136,9 @@ class ServiceContainer:
         registration = RegistrationService(
             db, users, stores, categories, account_requests, audit, notice
         )
+        approval = ApprovalService(
+            db, profiles, stores, ranges, users, audit, notice
+        )
         return cls(
             db=db,
             users=users,
@@ -147,6 +155,7 @@ class ServiceContainer:
             notifications_repo=notifications_repo,
             logs_repo=logs_repo,
             account_requests=account_requests,
+            profiles=profiles,
             audit=audit,
             notice=notice,
             auth=auth,
@@ -159,6 +168,7 @@ class ServiceContainer:
             admin=admin,
             stats=stats,
             registration=registration,
+            approval=approval,
         )
 
     def close(self) -> None:

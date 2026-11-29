@@ -33,6 +33,28 @@ CREATE TABLE IF NOT EXISTS account_requests (
     review_note     TEXT NOT NULL DEFAULT ''
 );
 
+CREATE TABLE IF NOT EXISTS profile_changes (
+    request_id      TEXT PRIMARY KEY,
+    target_type     TEXT NOT NULL,
+    target_id       TEXT NOT NULL,
+    target_name     TEXT NOT NULL DEFAULT '',
+    requester_id    TEXT NOT NULL REFERENCES users(user_id),
+    requester_name  TEXT NOT NULL,
+    payload         TEXT NOT NULL,
+    before_snapshot TEXT NOT NULL DEFAULT '{}',
+    status          TEXT NOT NULL,
+    created_at      TEXT NOT NULL,
+    reviewed_by     TEXT REFERENCES users(user_id),
+    reviewed_by_name TEXT NOT NULL DEFAULT '',
+    reviewed_at     TEXT,
+    review_note     TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_profile_changes_status
+    ON profile_changes(status, target_type);
+CREATE INDEX IF NOT EXISTS idx_profile_changes_target
+    ON profile_changes(target_type, target_id, status);
+
 CREATE TABLE IF NOT EXISTS addresses (
     address_id  TEXT PRIMARY KEY,
     customer_id TEXT NOT NULL REFERENCES users(user_id),

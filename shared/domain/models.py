@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from math import asin, cos, radians, sin, sqrt
+from typing import Any
 
 from shared.domain.enums import (
     AccountRequestSource,
@@ -19,6 +20,8 @@ from shared.domain.enums import (
     DeliveryStatus,
     OrderStatus,
     PaymentStatus,
+    ProfileChangeStatus,
+    ProfileChangeTarget,
     RefundStatus,
     ShelfStatus,
     UserRole,
@@ -74,6 +77,26 @@ class AccountRequest:
     reviewed_at: datetime | None = None
     review_note: str = ""
     password_hash: str = ""
+
+
+@dataclass
+class ProfileChangeRequest:
+    """店铺或骑手资料变更申请，管理员通过后才写入正式档案。"""
+
+    request_id: str
+    target_type: ProfileChangeTarget
+    target_id: str
+    target_name: str
+    requester_id: str
+    requester_name: str
+    payload: dict[str, Any]
+    status: ProfileChangeStatus
+    created_at: datetime = field(default_factory=now)
+    before: dict[str, Any] = field(default_factory=dict)
+    reviewed_by: str | None = None
+    reviewed_by_name: str = ""
+    reviewed_at: datetime | None = None
+    review_note: str = ""
 
 
 @dataclass

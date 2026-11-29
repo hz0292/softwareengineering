@@ -166,6 +166,17 @@ class DeliveryRangeRepository:
             (range_id, store_id),
         )
 
+    def update_area(self, store_id: str, region_code: str, area_name: str) -> None:
+        """店铺所在地变更后，同步该店全部配送范围的区域与片区。"""
+        self.db.execute(
+            """
+            UPDATE delivery_ranges
+            SET region_code = ?, area_name = ?
+            WHERE store_id = ?
+            """,
+            (region_code, area_name, store_id),
+        )
+
 
 class CategoryRepository:
     """菜品分类仓储。"""

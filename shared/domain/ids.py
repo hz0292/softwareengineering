@@ -66,6 +66,10 @@ def new_account_request_id() -> str:
     return new_id("REQ")
 
 
+def new_change_request_id() -> str:
+    return new_id("CHG")
+
+
 def transaction_no() -> str:
     """模拟支付渠道流水号。"""
     return f"TXN{datetime.now():%Y%m%d%H%M%S}{secrets.randbelow(100000):05d}"

@@ -44,6 +44,7 @@ class ApiClient:
         self.admin = _RpcFacade(self, "admin")
         self.stats = _RpcFacade(self, "stats")
         self.registration = _RpcFacade(self, "registration")
+        self.approval = _RpcFacade(self, "approval")
         self.users = _RpcFacade(self, "users")
         self.dishes = _RpcFacade(self, "dishes")
         self.orders = _RpcFacade(self, "orders")

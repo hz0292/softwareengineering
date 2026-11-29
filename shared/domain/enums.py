@@ -215,3 +215,32 @@ class AccountRequestSource(str, Enum):
             if item.value == value:
                 return item
         raise ValueError(f"未知账号申请来源：{value}")
+
+
+class ProfileChangeTarget(str, Enum):
+    """资料变更的审核对象。"""
+
+    STORE = "店铺"
+    COURIER = "骑手"
+
+    @classmethod
+    def from_value(cls, value: str) -> "ProfileChangeTarget":
+        for item in cls:
+            if item.value == value:
+                return item
+        raise ValueError(f"未知资料变更对象：{value}")
+
+
+class ProfileChangeStatus(str, Enum):
+    """资料变更申请状态。"""
+
+    PENDING = "待审核"
+    APPROVED = "已通过"
+    REJECTED = "已驳回"
+
+    @classmethod
+    def from_value(cls, value: str) -> "ProfileChangeStatus":
+        for item in cls:
+            if item.value == value:
+                return item
+        raise ValueError(f"未知资料变更状态：{value}")

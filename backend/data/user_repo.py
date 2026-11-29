@@ -51,6 +51,12 @@ class UserRepository:
             (password_hash, user_id),
         )
 
+    def update_profile(self, user_id: str, name: str, phone: str) -> None:
+        self.db.execute(
+            "UPDATE users SET name = ?, phone = ? WHERE user_id = ?",
+            (name, phone, user_id),
+        )
+
 
 class AddressRepository:
     """收货地址仓储。"""
