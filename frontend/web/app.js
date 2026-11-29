@@ -2360,11 +2360,19 @@ document.addEventListener('keydown', (event) => {
 });
 
 document.addEventListener('change', (event) => {
-  if (!event.target || event.target.id !== 'merchant-store-select') return;
-  const store = state.merchantStores.find((item) => item.store_id === event.target.value);
-  if (!store) return;
-  state.merchantStore = store;
-  void renderCurrentView();
+  const target = event.target;
+  if (!target) return;
+  if (target.id === 'merchant-store-select') {
+    const store = state.merchantStores.find((item) => item.store_id === target.value);
+    if (!store) return;
+    state.merchantStore = store;
+    void renderCurrentView();
+    return;
+  }
+  const hallFilter = target.closest('form[data-form="hall-filter"]');
+  if (hallFilter && (target.name === 'area' || target.name === 'sort')) {
+    hallFilter.requestSubmit();
+  }
 });
 
 window.addEventListener('hashchange', () => {
