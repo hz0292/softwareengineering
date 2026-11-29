@@ -808,6 +808,14 @@ async function loadCustomerStore(storeId) {
   ]);
   state.categories = categories;
   state.menuDishes = dishes;
+  if (store.status === '已关店') {
+    setMain(`
+      <div class="page">
+        <div class="crumbs"><button class="btn btn-sm btn-ghost" data-action="back-stores">← 返回商家列表</button></div>
+        ${emptyHtml('该店铺已关闭', '请返回商家列表选择其他店铺')}
+      </div>`);
+    return;
+  }
   const categoryOptions = [
     '<option value="">全部分类</option>',
     ...categories.map((category) => (

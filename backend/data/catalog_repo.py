@@ -36,6 +36,7 @@ class StoreRepository:
         self,
         keyword: str = "",
         status: BusinessStatus | None = None,
+        include_closed: bool = True,
     ) -> list[Store]:
         clauses: list[str] = []
         params: list[object] = []
@@ -45,6 +46,9 @@ class StoreRepository:
         if status is not None:
             clauses.append("status = ?")
             params.append(status.value)
+        if not include_closed:
+            clauses.append("status <> ?")
+            params.append(BusinessStatus.CLOSED.value)
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         rows = self.db.query_all(
             f"SELECT * FROM stores {where} "

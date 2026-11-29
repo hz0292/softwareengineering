@@ -62,7 +62,8 @@ class CatalogService:
     # ---------- 顾客查询 ----------
 
     def list_stores(self, keyword: str = "") -> list[Store]:
-        return self.stores.list_all(keyword)
+        """顾客可见的店铺列表：已关店不再展示。"""
+        return self.stores.list_all(keyword, include_closed=False)
 
     def get_store(self, store_id: str) -> Store:
         store = self.stores.get(store_id)
