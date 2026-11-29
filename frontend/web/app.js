@@ -150,17 +150,14 @@ function moneyYuan(value) {
 }
 
 function dishThumb(dish) {
-  const label = escapeHtml(String(dish.name || '菜').slice(0, 1));
-  const img = dish.image_url
-    ? `<img src="${escapeHtml(dish.image_url)}" alt="" loading="lazy" onerror="this.remove()">`
-    : '';
-  return `<span class="dish-thumb">${img}<span class="dish-thumb-fallback">${label}</span></span>`;
+  if (!dish.image_url) return '';
+  return `<span class="dish-thumb"><img src="${escapeHtml(dish.image_url)}" alt="" loading="lazy" onerror="this.parentElement.remove()"></span>`;
 }
 
 function dishCover(dish) {
   if (!dish.image_url) return '';
-  const label = escapeHtml(String(dish.name || '菜').slice(0, 1));
-  return `<div class="dish-cover"><img src="${escapeHtml(dish.image_url)}" alt="${escapeHtml(dish.name)}" loading="lazy" onerror="this.remove()"><span class="dish-cover-fallback">${label}</span></div>`;
+  const img = `<img src="${escapeHtml(dish.image_url)}" alt="${escapeHtml(dish.name)}" loading="lazy" onerror="this.parentElement.remove()">`;
+  return `<div class="dish-cover">${img}</div>`;
 }
 
 function formatTime(value, seconds = false) {

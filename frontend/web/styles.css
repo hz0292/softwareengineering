@@ -412,7 +412,6 @@ td .btn + .btn { margin-left: 5px; }
   background: var(--soft);
 }
 .dish-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.dish-cover-fallback { font-size: 42px; font-weight: 800; color: var(--primary-dark); opacity: 0.55; }
 .dish-thumb {
   position: relative;
   display: inline-flex;
@@ -426,7 +425,6 @@ td .btn + .btn { margin-left: 5px; }
   flex: none;
 }
 .dish-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.dish-thumb-fallback { font-size: 16px; font-weight: 800; color: var(--primary-dark); opacity: 0.6; }
 .dish-cell { display: flex; align-items: center; gap: 10px; }
 .dish-image-preview-wrap {
   height: 160px;
