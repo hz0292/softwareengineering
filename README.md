@@ -27,7 +27,7 @@
 │   └── wire.py                 JSON 编解码协议
 ├── data/                    SQLite 数据库与后端日志
 ├── tests/                   后端单元测试 + 前后端接口测试
-├── scripts/                 冒烟与联调脚本
+├── scripts/                 冒烟、用户仿真与代码统计脚本
 ├── main.py                  一键启动器（自动拉起后端 + 打开浏览器）
 └── .pylintrc                Pylint 配置
 ```
@@ -208,6 +208,22 @@ python -m unittest discover -s tests -v
 ```powershell
 python scripts/api_smoke.py
 python scripts/smoke_flow.py
+```
+
+用户行为仿真（独立开发工具，不参与程序运行）：
+
+```powershell
+python scripts/simulate_users.py
+```
+
+脚本在临时数据库和随机端口上启动独立后端，用 HTTP 客户端模拟顾客、商家、骑手、
+平台管理员四类用户，覆盖 13 个场景、107 项断言：正常下单配送、拒单/取消退款、
+配送失败重派、菜品增删改、营业状态、监管、注册审批、越权访问与并发抢单。
+
+代码规模统计：
+
+```powershell
+python scripts/code_stats.py
 ```
 
 代码风格：
