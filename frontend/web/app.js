@@ -149,6 +149,20 @@ function moneyYuan(value) {
   return '';
 }
 
+function dishThumb(dish) {
+  const label = escapeHtml(String(dish.name || '菜').slice(0, 1));
+  const img = dish.image_url
+    ? `<img src="${escapeHtml(dish.image_url)}" alt="" loading="lazy" onerror="this.remove()">`
+    : '';
+  return `<span class="dish-thumb">${img}<span class="dish-thumb-fallback">${label}</span></span>`;
+}
+
+function dishCover(dish) {
+  if (!dish.image_url) return '';
+  const label = escapeHtml(String(dish.name || '菜').slice(0, 1));
+  return `<div class="dish-cover"><img src="${escapeHtml(dish.image_url)}" alt="${escapeHtml(dish.name)}" loading="lazy" onerror="this.remove()"><span class="dish-cover-fallback">${label}</span></div>`;
+}
+
 function formatTime(value, seconds = false) {
   if (!value) return '-';
   const date = new Date(value);
@@ -811,6 +825,7 @@ async function loadCustomerStore(storeId) {
       const available = isDishAvailable(dish);
       return `
         <article class="card dish-card">
+          ${dishCover(dish)}
           <div class="dish-head">
             <div>
               <div class="dish-title">${escapeHtml(dish.name)}</div>
@@ -1154,7 +1169,7 @@ async function loadMerchantDishes() {
   state.merchantDishes = dishes;
   const rows = dishes.length ? dishes.map((dish) => `
     <tr>
-      <td>${escapeHtml(dish.name)}</td>
+      <td><div class="dish-cell">${dishThumb(dish)}<span>${escapeHtml(dish.name)}</span></div></td>
       <td>${escapeHtml(dish.category_name || '')}</td>
       <td class="price-sm">${money(dish.price)}</td>
       <td>${badge(dish.shelf_status)}</td>
@@ -1515,7 +1530,7 @@ async function loadAdminStoreDetail(storeId) {
   state.adminDishes = dishes;
   const dishRows = dishes.length ? dishes.map((dish) => `
     <tr>
-      <td>${escapeHtml(dish.name)}</td><td>${escapeHtml(dish.category_name || '')}</td>
+      <td><div class="dish-cell">${dishThumb(dish)}<span>${escapeHtml(dish.name)}</span></div></td><td>${escapeHtml(dish.category_name || '')}</td>
       <td class="price-sm">${money(dish.price)}</td><td>${badge(dish.shelf_status)}</td><td>${dish.sold_out ? badge('售罄') : '否'}</td>
       <td>${dish.sales}</td>
       <td><button class="btn btn-sm" data-action="supervise-dish" data-id="${escapeHtml(dish.dish_id)}" data-value="${dish.shelf_status === '已上架' ? '下架菜品' : '恢复上架'}">${dish.shelf_status === '已上架' ? '下架' : '上架'}</button></td>
@@ -1741,7 +1756,21 @@ function openDishEditor(dish = null) {
        <div class="form-field"><label>单价（元）</label><input class="input" name="price" type="number" min="0.01" step="0.01" value="${moneyYuan(dish ? dish.price : null)}" required></div>
        <div class="form-field"><label>上架状态</label><select class="select" name="shelf"><option ${selected(dish ? dish.shelf_status : '已上架', '已上架')}>已上架</option><option ${selected(dish ? dish.shelf_status : '已上架', '已下架')}>已下架</option></select></div>
      </div>
-     <div class="form-field"><label>菜品描述</label><textarea class="textarea" name="description">${escapeHtml(dish ? dish.description || '' : '')}</textarea></div>`,
+     <div class="form-field"><label>菜品描述</label><textarea class="textarea" name="description">${escapeHtml(dish ? dish.description || '' : '')}</textarea></div>
+     <div class="form-field">
+       <label>菜品图片</label>
+       <div class="dish-image-preview-wrap">
+         <img id="dish-image-preview" class="dish-image-preview" alt="菜品图片预览"${dish && dish.image_url ? ` src="${escapeHtml(dish.image_url)}"` : ' hidden'}>
+         <div id="dish-image-empty" class="dish-image-empty"${dish && dish.image_url ? ' hidden' : ''}>暂无图片</div>
+       </div>
+       <input type="hidden" name="image_url" id="dish-image-value" value="${escapeHtml(dish ? dish.image_url || '' : '')}">
+       <input class="input" id="dish-image-url" placeholder="粘贴图片链接，例如 https://..." value="${escapeHtml(dish && dish.image_url && !dish.image_url.startsWith('data:') ? dish.image_url : '')}">
+       <div class="flex mt-12">
+         <input type="file" id="dish-image-file" accept="image/*">
+         <button type="button" class="btn btn-sm" id="dish-image-clear">清除图片</button>
+       </div>
+       <div class="muted small mt-12">支持图片链接，或选择本地图片（不超过 500KB）</div>
+     </div>`,
     {
       submitText: '保存菜品',
       onSubmit: async (form) => {
@@ -1764,6 +1793,7 @@ function openDishEditor(dish = null) {
           String(form.get('description') || '').trim(),
           enumArg('ShelfStatus', String(form.get('shelf') || '已上架')),
           form.get('dish_id') || null,
+          String(form.get('image_url') || '').trim(),
         ]);
         closeModal();
         toast('菜品已保存', 'success');
@@ -1771,6 +1801,64 @@ function openDishEditor(dish = null) {
       },
     },
   );
+  const valueInput = document.getElementById('dish-image-value');
+  const urlInput = document.getElementById('dish-image-url');
+  const fileInput = document.getElementById('dish-image-file');
+  const preview = document.getElementById('dish-image-preview');
+  const empty = document.getElementById('dish-image-empty');
+  const clearButton = document.getElementById('dish-image-clear');
+  const renderPreview = () => {
+    const url = String(valueInput.value || '').trim();
+    if (!url) {
+      preview.hidden = true;
+      preview.removeAttribute('src');
+      empty.hidden = false;
+      empty.textContent = '暂无图片';
+      return;
+    }
+    empty.hidden = true;
+    preview.hidden = false;
+    preview.onerror = () => {
+      preview.hidden = true;
+      empty.hidden = false;
+      empty.textContent = '图片无法加载';
+    };
+    preview.src = url;
+  };
+  if (valueInput && urlInput && fileInput && preview && empty && clearButton) {
+    urlInput.addEventListener('input', () => {
+      valueInput.value = urlInput.value.trim();
+      renderPreview();
+    });
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        toast('请选择图片文件', 'error');
+        fileInput.value = '';
+        return;
+      }
+      if (file.size > 500 * 1024) {
+        toast('图片不能超过 500KB', 'error');
+        fileInput.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        valueInput.value = String(reader.result || '');
+        urlInput.value = '';
+        renderPreview();
+      };
+      reader.readAsDataURL(file);
+    });
+    clearButton.addEventListener('click', () => {
+      valueInput.value = '';
+      urlInput.value = '';
+      fileInput.value = '';
+      renderPreview();
+    });
+    renderPreview();
+  }
 }
 
 async function openReadyOrder(orderNo) {
@@ -1912,7 +2000,8 @@ const ACTIONS = {
     if (!dish) return;
     openModal(
       dish.name,
-      `<div class="between mb-12"><div>${badge(availabilityText(dish))}</div><div class="price">${money(dish.price)}</div></div>
+      `${dish.image_url ? `<img class="dish-detail-image" src="${escapeHtml(dish.image_url)}" alt="${escapeHtml(dish.name)}" onerror="this.remove()">` : ''}
+       <div class="between mb-12"><div>${badge(availabilityText(dish))}</div><div class="price">${money(dish.price)}</div></div>
        <p class="muted">${escapeHtml(dish.store_name || '')} · ${escapeHtml(dish.category_name || '')}</p>
        <p class="mt-12">${escapeHtml(dish.description || '暂无描述')}</p>
        <div class="muted small mt-16">销量<br><strong style="color:var(--text)">${dish.sales}</strong></div>`,

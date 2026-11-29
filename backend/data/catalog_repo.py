@@ -302,8 +302,9 @@ class DishRepository:
         self.db.execute(
             """
             INSERT INTO dishes(dish_id, store_id, category_id, name, price_cents,
-                               stock, sold_out, shelf_status, sales, description, updated_at)
-            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+                               stock, sold_out, shelf_status, sales, description,
+                               image_url, updated_at)
+            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)
             """,
             (
                 dish.dish_id,
@@ -315,6 +316,7 @@ class DishRepository:
                 dish.shelf_status.value,
                 dish.sales,
                 dish.description,
+                dish.image_url,
                 datetime_text(dish.updated_at),
             ),
         )
@@ -324,7 +326,8 @@ class DishRepository:
             """
             UPDATE dishes
             SET category_id = ?, name = ?, price_cents = ?,
-                sold_out = ?, shelf_status = ?, description = ?, updated_at = ?
+                sold_out = ?, shelf_status = ?, description = ?,
+                image_url = ?, updated_at = ?
             WHERE dish_id = ? AND store_id = ?
             """,
             (
@@ -334,6 +337,7 @@ class DishRepository:
                 int(dish.sold_out),
                 dish.shelf_status.value,
                 dish.description,
+                dish.image_url,
                 datetime_text(dish.updated_at),
                 dish.dish_id,
                 dish.store_id,

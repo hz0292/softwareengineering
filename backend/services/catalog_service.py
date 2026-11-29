@@ -24,6 +24,23 @@ MAX_DISH_NAME_LENGTH = 30
 
 MAX_DISH_NAME_TEXT = "三十"
 
+MAX_DISH_IMAGE_LENGTH = 800_000
+"""菜品图片字段的最大长度，约等于 500KB 图片编码后的字符串长度。"""
+
+_IMAGE_PREFIXES = ("http://", "https://", "data:image/")
+
+
+def _validate_image_url(image_url: str) -> str:
+    """图片只允许外链或内联图片，拒绝脚本等危险协议。"""
+    image_url = image_url.strip()
+    if not image_url:
+        return ""
+    if not image_url.lower().startswith(_IMAGE_PREFIXES):
+        raise ValidationError("图片地址需以 http://、https:// 或 data:image/ 开头")
+    if len(image_url) > MAX_DISH_IMAGE_LENGTH:
+        raise ValidationError("图片过大，请压缩后再上传（不超过 500KB）")
+    return image_url
+
 
 class CatalogService:
     """店铺与菜品目录。"""
@@ -201,6 +218,7 @@ class CatalogService:
         description: str,
         shelf_status: ShelfStatus,
         dish_id: str | None = None,
+        image_url: str = "",
     ) -> Dish:
         """新增或编辑菜品。"""
         self.get_owned_store(merchant.user_id, store_id)
@@ -215,6 +233,7 @@ class CatalogService:
             )
         if price.cents <= 0:
             raise ValidationError("菜品单价必须大于 0")
+        image_url = _validate_image_url(image_url)
         if dish_id:
             dish = self.dishes.get(dish_id)
             if dish is None or dish.store_id != store_id:
@@ -230,6 +249,7 @@ class CatalogService:
                 shelf_status=shelf_status,
                 sales=0,
                 description=description.strip(),
+                image_url=image_url,
                 updated_at=now(),
             )
             self.dishes.add(dish)
@@ -239,6 +259,7 @@ class CatalogService:
         dish.price = price
         dish.shelf_status = shelf_status
         dish.description = description.strip()
+        dish.image_url = image_url
         dish.updated_at = now()
         self.dishes.update(dish)
         return dish

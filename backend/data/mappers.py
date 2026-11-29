@@ -149,6 +149,7 @@ def row_to_dish(row: sqlite3.Row) -> Dish:
         shelf_status=ShelfStatus.from_value(row["shelf_status"]),
         sales=row["sales"],
         description=row["description"],
+        image_url=row["image_url"] if "image_url" in keys else "",
         updated_at=parse_datetime(row["updated_at"]) or datetime.now(),
         category_name=row["category_name"] if "category_name" in keys else "",
         store_name=row["store_name"] if "store_name" in keys else "",

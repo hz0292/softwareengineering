@@ -111,6 +111,7 @@ CREATE TABLE IF NOT EXISTS dishes (
     shelf_status  TEXT NOT NULL,
     sales         INTEGER NOT NULL DEFAULT 0,
     description   TEXT NOT NULL DEFAULT '',
+    image_url     TEXT NOT NULL DEFAULT '',
     updated_at    TEXT NOT NULL
 );
 

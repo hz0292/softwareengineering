@@ -202,6 +202,7 @@ class Dish:
     shelf_status: ShelfStatus
     sales: int
     description: str = ""
+    image_url: str = ""
     updated_at: datetime = field(default_factory=now)
     category_name: str = ""
     store_name: str = ""
