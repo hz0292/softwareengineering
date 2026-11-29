@@ -257,7 +257,7 @@ class RegistrationService:
             status=BusinessStatus.OPEN,
             sales=0,
             address="待完善",
-            region_code="朝阳区",
+            region_code="",
             longitude=0.0,
             latitude=0.0,
             description="新入驻商家，请在店铺信息中完善资料。",
