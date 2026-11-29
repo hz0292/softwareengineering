@@ -1097,6 +1097,7 @@ async function loadMerchantStore() {
           <div class="form-field"><label>店铺地址</label><input class="input" name="address" value="${escapeHtml(store.address)}" required></div>
           <div class="grid grid-2">
             <div class="form-field"><label>区域</label><input class="input" name="region" value="${escapeHtml(store.region_code)}" required></div>
+            <div class="form-field"><label>片区</label><input class="input" name="area" value="${escapeHtml(store.area_name || '')}" required></div>
             <div class="form-field"><label>经度</label><input class="input" name="longitude" type="number" step="0.0001" value="${store.longitude || ''}"></div>
             <div class="form-field"><label>纬度</label><input class="input" name="latitude" type="number" step="0.0001" value="${store.latitude || ''}"></div>
           </div>
@@ -1644,8 +1645,8 @@ function openRangeEditor() {
   if (!store) return;
   openModal(
     '新增配送范围',
-    `<div class="form-field"><label>区域编码</label><input class="input" name="region" value="朝阳区" required></div>
-     <div class="form-field"><label>片区名称</label><input class="input" name="area" value="建国路片区" required></div>
+    `<div class="form-field"><label>区域</label><input class="input" name="region" value="${escapeHtml(store.region_code)}" required></div>
+     <div class="form-field"><label>片区</label><input class="input" name="area" value="${escapeHtml(store.area_name || '')}" required></div>
      <div class="form-field"><label>最大距离（km）</label><input class="input" name="distance" type="number" min="0.1" max="50" step="0.1" value="5" required></div>`,
     {
       submitText: '保存范围',
@@ -1961,6 +1962,7 @@ const FORMS = {
       String(form.get('contact') || '').trim(),
       String(form.get('address') || '').trim(),
       String(form.get('region') || '').trim(),
+      String(form.get('area') || '').trim(),
       Number(form.get('longitude') || 0),
       Number(form.get('latitude') || 0),
       String(form.get('description') || '').trim(),

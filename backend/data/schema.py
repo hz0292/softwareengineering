@@ -58,7 +58,8 @@ CREATE TABLE IF NOT EXISTS stores (
     longitude       REAL NOT NULL DEFAULT 0,
     latitude        REAL NOT NULL DEFAULT 0,
     violation_count INTEGER NOT NULL DEFAULT 0,
-    description     TEXT NOT NULL DEFAULT ''
+    description     TEXT NOT NULL DEFAULT '',
+    area_name       TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS delivery_ranges (

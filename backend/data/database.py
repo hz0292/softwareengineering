@@ -37,8 +37,20 @@ class Database:
         return self._connection
 
     def initialize(self) -> None:
-        """创建表与索引。"""
+        """创建表与索引，并为旧数据库补齐后加的字段。"""
         self._connection.executescript(SCHEMA_SQL)
+        self._ensure_column("stores", "area_name", "TEXT NOT NULL DEFAULT ''")
+
+    def _ensure_column(self, table: str, column: str, definition: str) -> None:
+        """旧库没有该列时补上，避免升级后无法读写。"""
+        columns = {
+            row["name"]
+            for row in self._connection.execute(f"PRAGMA table_info({table})")
+        }
+        if column not in columns:
+            self._connection.execute(
+                f"ALTER TABLE {table} ADD COLUMN {column} {definition}"
+            )
 
     def execute(self, sql: str, params: Sequence[Any] = ()) -> sqlite3.Cursor:
         """执行写语句。"""

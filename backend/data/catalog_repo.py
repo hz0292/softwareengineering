@@ -64,8 +64,8 @@ class StoreRepository:
             """
             INSERT INTO stores(store_id, merchant_id, name, business_hours, contact,
                                status, sales, address, region_code, longitude,
-                               latitude, violation_count, description)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               latitude, violation_count, description, area_name)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 store.store_id,
@@ -81,6 +81,7 @@ class StoreRepository:
                 store.latitude,
                 store.violation_count,
                 store.description,
+                store.area_name,
             ),
         )
 
@@ -89,7 +90,8 @@ class StoreRepository:
             """
             UPDATE stores
             SET name = ?, business_hours = ?, contact = ?, address = ?,
-                region_code = ?, longitude = ?, latitude = ?, description = ?
+                region_code = ?, area_name = ?, longitude = ?, latitude = ?,
+                description = ?
             WHERE store_id = ?
             """,
             (
@@ -98,6 +100,7 @@ class StoreRepository:
                 store.contact,
                 store.address,
                 store.region_code,
+                store.area_name,
                 store.longitude,
                 store.latitude,
                 store.description,

@@ -101,6 +101,7 @@ def row_to_store(row: sqlite3.Row) -> Store:
         latitude=row["latitude"],
         violation_count=row["violation_count"],
         description=row["description"],
+        area_name=row["area_name"],
     )
 
 

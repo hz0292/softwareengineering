@@ -130,6 +130,7 @@ class Store:
     latitude: float = 0.0
     violation_count: int = 0
     description: str = ""
+    area_name: str = ""
 
     @property
     def is_open(self) -> bool:

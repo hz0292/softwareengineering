@@ -105,6 +105,7 @@ class CatalogService:
         contact: str,
         address: str,
         region_code: str,
+        area_name: str,
         longitude: float,
         latitude: float,
         description: str,
@@ -115,12 +116,15 @@ class CatalogService:
         if not address.strip():
             raise ValidationError("店铺地址不能为空")
         if not region_code.strip():
-            raise ValidationError("区域编码不能为空")
+            raise ValidationError("区域不能为空")
+        if not area_name.strip():
+            raise ValidationError("片区不能为空")
         store.name = name.strip()
         store.business_hours = business_hours.strip()
         store.contact = contact.strip()
         store.address = address.strip()
         store.region_code = region_code.strip()
+        store.area_name = area_name.strip()
         store.longitude = longitude
         store.latitude = latitude
         store.description = description.strip()
