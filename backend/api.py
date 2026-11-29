@@ -258,7 +258,10 @@ class RpcRouter:
         return {"status": "pending", "request": encode(request)}
 
     def _issue_token(self, user: User) -> str:
-        """调用方需持有 ``self._lock``。"""
+        """调用方需持有 ``self._lock``；同一账号只保留最新一次登录的会话。"""
+        for token, user_id in list(self._tokens.items()):
+            if user_id == user.user_id:
+                self._tokens.pop(token, None)
         token = secrets.token_urlsafe(32)
         self._tokens[token] = user.user_id
         return token
