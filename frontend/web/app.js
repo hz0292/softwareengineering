@@ -1096,9 +1096,9 @@ async function loadMerchantStore() {
           <div class="form-field"><label>联系方式</label><input class="input" name="contact" value="${escapeHtml(store.contact)}"></div>
           <div class="form-field"><label>店铺地址</label><input class="input" name="address" value="${escapeHtml(store.address)}" required></div>
           <div class="grid grid-2">
-            <div class="form-field"><label>区域编码</label><input class="input" name="region" value="${escapeHtml(store.region_code)}" required></div>
-            <div class="form-field"><label>经度</label><input class="input" name="longitude" type="number" step="0.0001" value="${store.longitude}"></div>
-            <div class="form-field"><label>纬度</label><input class="input" name="latitude" type="number" step="0.0001" value="${store.latitude}"></div>
+            <div class="form-field"><label>区域</label><input class="input" name="region" value="${escapeHtml(store.region_code)}" required></div>
+            <div class="form-field"><label>经度</label><input class="input" name="longitude" type="number" step="0.0001" value="${store.longitude || ''}"></div>
+            <div class="form-field"><label>纬度</label><input class="input" name="latitude" type="number" step="0.0001" value="${store.latitude || ''}"></div>
           </div>
           <div class="form-field"><label>店铺简介</label><textarea class="textarea" name="description">${escapeHtml(store.description || '')}</textarea></div>
           <button class="btn btn-primary" type="submit">保存店铺档案</button>

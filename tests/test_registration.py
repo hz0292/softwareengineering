@@ -66,6 +66,8 @@ class PublicApplicationTest(ServiceTestCase):
         self.assertEqual(user.role, UserRole.MERCHANT)
         store = self.container.catalog.merchant_store(user.user_id)
         self.assertEqual(store.merchant_id, user.user_id)
+        self.assertEqual(store.longitude, 0.0)
+        self.assertEqual(store.latitude, 0.0)
         self.assertTrue(self.container.catalog.list_categories(store.store_id))
         approved = self.container.account_requests.get(request.request_id)
         self.assertEqual(approved.status, AccountRequestStatus.APPROVED)
@@ -163,6 +165,8 @@ class AdminCreateTest(ServiceTestCase):
         )
         self.assertEqual(user.role, UserRole.MERCHANT)
         store = self.container.catalog.merchant_store(user.user_id)
+        self.assertEqual(store.longitude, 0.0)
+        self.assertEqual(store.latitude, 0.0)
         self.assertTrue(self.container.catalog.list_categories(store.store_id))
 
 

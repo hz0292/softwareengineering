@@ -258,8 +258,8 @@ class RegistrationService:
             sales=0,
             address="待完善",
             region_code="朝阳区",
-            longitude=116.3975,
-            latitude=39.9088,
+            longitude=0.0,
+            latitude=0.0,
             description="新入驻商家，请在店铺信息中完善资料。",
         )
         self.stores.add(store)
