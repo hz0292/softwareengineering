@@ -25,6 +25,7 @@ from backend.data.order_repo import (
     RefundRepository,
 )
 from backend.data.profile_change_repo import ProfileChangeRepository
+from backend.data.region_repo import RegionRepository
 from backend.data.seed import seed_demo_data
 from backend.data.user_repo import AddressRepository, UserRepository
 from backend.services.account_service import AccountService
@@ -65,6 +66,7 @@ class ServiceContainer:
     logs_repo: OperationLogRepository
     account_requests: AccountRequestRepository
     profiles: ProfileChangeRepository
+    regions: RegionRepository
     audit: AuditService
     notice: NotificationService
     auth: AuthService
@@ -106,6 +108,7 @@ class ServiceContainer:
         logs_repo = OperationLogRepository(db)
         account_requests = AccountRequestRepository(db)
         profiles = ProfileChangeRepository(db)
+        regions = RegionRepository(db)
         audit = AuditService(logs_repo)
         notice = NotificationService(notifications_repo)
         auth = AuthService(users)
@@ -129,7 +132,7 @@ class ServiceContainer:
             notice,
         )
         delivery = DeliveryService(
-            db, tasks, orders, stores, users, order, audit, notice
+            db, tasks, orders, stores, users, regions, order, audit, notice
         )
         admin = AdminService(stores, dishes, orders, users, logs_repo, audit, notice)
         stats = StatsService(orders, refunds)
@@ -156,6 +159,7 @@ class ServiceContainer:
             logs_repo=logs_repo,
             account_requests=account_requests,
             profiles=profiles,
+            regions=regions,
             audit=audit,
             notice=notice,
             auth=auth,

@@ -9,6 +9,7 @@ from backend.data.catalog_repo import StoreRepository
 from backend.data.database import Database
 from backend.data.delivery_repo import DeliveryTaskRepository
 from backend.data.order_repo import OrderRepository
+from backend.data.region_repo import RegionRepository
 from backend.data.user_repo import UserRepository
 from backend.services.audit_service import AuditService
 from backend.services.notification_service import NotificationService
@@ -41,6 +42,7 @@ class DeliveryService:
         orders: OrderRepository,
         stores: StoreRepository,
         users: UserRepository,
+        regions: RegionRepository,
         order_service: OrderService,
         audit: AuditService,
         notifications: NotificationService,
@@ -50,6 +52,7 @@ class DeliveryService:
         self.orders = orders
         self.stores = stores
         self.users = users
+        self.regions = regions
         self.order_service = order_service
         self.audit = audit
         self.notifications = notifications
@@ -226,12 +229,13 @@ class DeliveryService:
             )
 
     def list_areas(self) -> list[str]:
-        """返回当前有开放任务的区域，供大厅筛选。"""
+        """返回全部可选区域：已登记区域与开放任务所在区域的并集。"""
         areas = {
             item.area_code
             for item in self.tasks.list_hall()
             if item.area_code
         }
+        areas.update(self.regions.list_all())
         return sorted(areas)
 
     def open_count(self) -> int:
