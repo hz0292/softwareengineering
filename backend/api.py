@@ -116,6 +116,9 @@ _SERVICE_METHODS = {
         "supervise_store",
         "supervise_dish",
         "list_logs",
+        "list_users",
+        "deactivate_user",
+        "reactivate_user",
     },
     "stats": {"summary", "default_range"},
     "registration": {
@@ -278,6 +281,8 @@ class RpcRouter:
             user = self.container.users.get(user_id)
         if user is None:
             raise ApiError(401, "AuthenticationError", "登录账号不存在")
+        if not user.is_active:
+            raise ApiError(401, "AuthenticationError", "该账号已注销")
         return user
 
     # ---------- RPC ----------

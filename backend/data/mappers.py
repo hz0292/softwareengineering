@@ -65,6 +65,7 @@ def _has(row: sqlite3.Row, key: str) -> bool:
 
 
 def row_to_user(row: sqlite3.Row) -> User:
+    keys = row.keys()
     return User(
         user_id=row["user_id"],
         account=row["account"],
@@ -73,6 +74,7 @@ def row_to_user(row: sqlite3.Row) -> User:
         role=UserRole.from_value(row["role"]),
         password_hash=row["password_hash"],
         created_at=parse_datetime(row["created_at"]) or datetime.now(),
+        is_active=bool(row["is_active"]) if "is_active" in keys else True,
     )
 
 

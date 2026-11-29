@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from backend.data.user_repo import UserRepository
 from shared.domain.enums import UserRole
-from shared.domain.exceptions import PermissionDeniedError, ValidationError
+from shared.domain.exceptions import (
+    AuthenticationError,
+    PermissionDeniedError,
+    ValidationError,
+)
 from shared.domain.models import User
 from shared.domain.security import hash_password, verify_password
 
@@ -23,6 +27,8 @@ class AuthService:
         user = self.users.get_by_account(account)
         if user is None or not verify_password(password, user.password_hash):
             raise ValidationError("账号或密码错误")
+        if not user.is_active:
+            raise AuthenticationError("该账号已注销，无法登录")
         if user.role is not role:
             raise PermissionDeniedError(f"该账号的角色是「{user.role.value}」，与所选角色不符")
         return user

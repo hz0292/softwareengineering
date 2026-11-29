@@ -75,10 +75,11 @@ const state = {
   merchantCouriers: [],
   hall: { area: '', sort: 'distance' },
   taskFilter: '',
-  admin: { storeKeyword: '', dishKeyword: '', shelf: '' },
+  admin: { storeKeyword: '', dishKeyword: '', shelf: '', userKeyword: '', userRole: '' },
   adminStores: [],  adminDishes: [],
   adminAccountRequests: [],
   adminApprovals: [],
+  adminUsers: [],
   audit: { keyword: '', status: '', from: '', to: '' },
   stats: { from: '', to: '' },
 };
@@ -184,8 +185,8 @@ function defaultRange(days = 30) {
 function badge(value) {
   const text = String(value ?? '');
   let cls = 'badge-gray';
-  if (['已完成', '已支付', '营业中', '已上架', '可售', '已退款', '已送达', '成功'].includes(text)) cls = 'badge-green';
-  else if (['已取消', '支付失败', '已关店', '售罄', '配送失败', '退款失败', '失败', '已下架'].includes(text)) cls = 'badge-red';
+  if (['已完成', '已支付', '营业中', '已上架', '可售', '已退款', '已送达', '成功', '正常'].includes(text)) cls = 'badge-green';
+  else if (['已取消', '支付失败', '已关店', '售罄', '配送失败', '退款失败', '失败', '已下架', '已注销'].includes(text)) cls = 'badge-red';
   else if (['暂停营业', '待接单', '待支付', '待退款', '退款中', '待配送', '待分配', '配送异常', '待取餐', '制作中', '待确认'].includes(text)) cls = 'badge-amber';
   else if (['配送中', '营业中'].includes(text)) cls = 'badge-coral';
   return `<span class="badge ${cls}">${escapeHtml(text || '-')}</span>`;
@@ -230,9 +231,11 @@ function toast(message, type = 'info') {
 function handleError(error) {
   console.error(error);
   if (error && error.type === 'AuthenticationError') {
-    clearSession();
-    renderLogin();
-    toast('登录状态已失效，请重新登录', 'error');
+    if (state.token) {
+      clearSession();
+      renderLogin();
+    }
+    toast(error.message || '登录状态已失效，请重新登录', 'error');
     return;
   }
   toast(error && error.message ? error.message : '操作失败', 'error');
@@ -1361,8 +1364,12 @@ async function loadCourierProfile() {
 /* ------------------------------------------------------------------ */
 
 async function loadAdminAccounts() {
-  const requests = await rpc('registration', 'list_requests', [USER, null]);
+  const [requests, users] = await Promise.all([
+    rpc('registration', 'list_requests', [USER, null]),
+    rpc('admin', 'list_users', [USER, state.admin.userKeyword, state.admin.userRole || null]),
+  ]);
   state.adminAccountRequests = requests;
+  state.adminUsers = users;
   const pending = requests.filter((item) => item.status === '待审批');
   const reviewed = requests.filter((item) => item.status !== '待审批').slice(0, 12);
   const pendingRows = pending.length ? pending.map((item) => `
@@ -1387,6 +1394,21 @@ async function loadAdminAccounts() {
       <td>${escapeHtml(item.reviewed_by_name || '—')}</td>
       <td>${escapeHtml(item.review_note || '—')}</td>
     </tr>`).join('') : `<tr><td colspan="6" class="table-empty">还没有已处理的申请</td></tr>`;
+  const userRows = users.length ? users.map((item) => `
+    <tr>
+      <td class="mono">${escapeHtml(item.account)}</td>
+      <td>${escapeHtml(item.name)}</td>
+      <td>${escapeHtml(item.phone)}</td>
+      <td>${escapeHtml(item.role)}</td>
+      <td>${badge(item.is_active ? '正常' : '已注销')}</td>
+      <td>${item.is_active
+        ? (item.user_id === state.user.user_id
+          ? '<span class="muted small">当前登录账号</span>'
+          : `<button class="btn btn-sm btn-danger" data-action="user-deactivate" data-id="${escapeHtml(item.user_id)}">注销</button>`)
+        : `<button class="btn btn-sm" data-action="user-reactivate" data-id="${escapeHtml(item.user_id)}">恢复</button>`}</td>
+    </tr>`).join('') : `<tr><td colspan="6" class="table-empty">没有符合条件的账号</td></tr>`;
+  const roleOptions = ['', '顾客', '商家', '配送人员', '平台管理员']
+    .map((role) => `<option value="${role}" ${selected(state.admin.userRole, role)}>${role || '全部角色'}</option>`).join('');
   setMain(`
     <div class="page">
       <div class="page-head"><div><h1 class="page-title">账号管理</h1></div></div>
@@ -1400,6 +1422,18 @@ async function loadAdminAccounts() {
         </div>
         <button class="btn btn-primary" type="submit">创建账号</button>
       </form>
+      <form class="toolbar mb-12" data-form="admin-user-filter">
+        <input class="input" name="keyword" placeholder="账号 / 姓名 / 手机号" value="${escapeHtml(state.admin.userKeyword)}">
+        <span class="toolbar-label">角色</span><select class="select" name="role">${roleOptions}</select>
+        <button class="btn btn-primary" type="submit">查询</button>
+      </form>
+      <div class="card card-pad mb-12">
+        <div class="section-title">账号列表</div>
+        <div class="table-wrap" style="border:0"><table>
+          <thead><tr><th>账号</th><th>姓名</th><th>手机号</th><th>角色</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody>${userRows}</tbody>
+        </table></div>
+      </div>
       <div class="card card-pad mb-12">
         <div class="section-title">待审批入驻申请</div>
         <div class="table-wrap" style="border:0"><table>
@@ -2188,6 +2222,27 @@ const ACTIONS = {
     toast('申请已拒绝', 'success');
     await loadAdminAccounts();
   },
+  'user-deactivate': async (data) => {
+    const item = state.adminUsers.find((row) => row.user_id === data.id);
+    if (!item) return;
+    const reason = await promptText(`注销账号 · ${item.account}`, '注销原因', '');
+    if (reason === null) return;
+    if (!reason.trim()) {
+      toast('请填写注销原因', 'error');
+      return;
+    }
+    await rpc('admin', 'deactivate_user', [USER, data.id, reason.trim()]);
+    toast(`账号 ${item.account} 已注销`, 'success');
+    await loadAdminAccounts();
+  },
+  'user-reactivate': async (data) => {
+    const item = state.adminUsers.find((row) => row.user_id === data.id);
+    if (!item) return;
+    if (!window.confirm(`确认恢复账号「${item.account}」？`)) return;
+    await rpc('admin', 'reactivate_user', [USER, data.id]);
+    toast(`账号 ${item.account} 已恢复`, 'success');
+    await loadAdminAccounts();
+  },
   'approval-approve': async (data) => {
     const item = state.adminApprovals.find((row) => row.request_id === data.id);
     if (!item) return;
@@ -2290,6 +2345,11 @@ const FORMS = {
       String(form.get('phone') || '').trim(),
     ]);
     toast(`管理员账号 ${user.account} 已创建`, 'success');
+    await loadAdminAccounts();
+  },
+  'admin-user-filter': async (form) => {
+    state.admin.userKeyword = String(form.get('keyword') || '').trim();
+    state.admin.userRole = String(form.get('role') || '');
     await loadAdminAccounts();
   },
   'admin-supervision-filter': async (form) => {

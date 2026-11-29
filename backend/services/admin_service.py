@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from backend.data.audit_repo import OperationLogRepository
 from backend.data.catalog_repo import DishRepository, StoreRepository
+from backend.data.delivery_repo import DeliveryTaskRepository
 from backend.data.order_repo import OrderRepository
 from backend.data.user_repo import UserRepository
 from backend.services.audit_service import AuditService
@@ -28,6 +29,7 @@ class AdminService:
         dishes: DishRepository,
         orders: OrderRepository,
         users: UserRepository,
+        tasks: DeliveryTaskRepository,
         logs: OperationLogRepository,
         audit: AuditService,
         notifications: NotificationService,
@@ -36,6 +38,7 @@ class AdminService:
         self.dishes = dishes
         self.orders = orders
         self.users = users
+        self.tasks = tasks
         self.logs = logs
         self.audit = audit
         self.notifications = notifications
@@ -133,6 +136,71 @@ class AdminService:
         limit: int = 300,
     ) -> list[OperationLog]:
         return self.logs.list_logs(keyword, date_from, date_to, limit)
+
+    # ---------- 账号管理 ----------
+
+    def list_users(
+        self,
+        admin: User,
+        keyword: str = "",
+        role: str | UserRole | None = None,
+    ) -> list[User]:
+        """列出全部账号，可按关键词与角色筛选。"""
+        self._require_admin(admin)
+        parsed: UserRole | None = None
+        if isinstance(role, UserRole):
+            parsed = role
+        elif role:
+            try:
+                parsed = UserRole.from_value(str(role))
+            except ValueError as exc:
+                raise ValidationError("无效的账号角色") from exc
+        return self.users.list_users(keyword.strip(), parsed)
+
+    def deactivate_user(self, admin: User, user_id: str, reason: str) -> User:
+        """注销账号：禁止登录，历史订单与资料保留。"""
+        self._require_admin(admin)
+        if not reason.strip():
+            raise ValidationError("请填写注销原因")
+        target = self.users.get(user_id)
+        if target is None:
+            raise NotFoundError("账号不存在")
+        if target.user_id == admin.user_id:
+            raise ValidationError("不能注销自己的账号")
+        if not target.is_active:
+            raise ValidationError("该账号已经注销")
+        if target.role is UserRole.ADMIN and self.users.count_active_admins() <= 1:
+            raise ValidationError("至少保留一名可用的平台管理员")
+        if (
+            target.role is UserRole.COURIER
+            and self.tasks.count_active_by_courier(target.user_id) > 0
+        ):
+            raise ValidationError("该骑手还有进行中的配送任务，完成后再注销")
+        self.users.set_active(target.user_id, False)
+        self.audit.log(admin, target.account, "注销账号", "成功", reason.strip())
+        self.notifications.notify(
+            target.user_id,
+            "账号已注销",
+            f"你的账号「{target.account}」已被平台注销：{reason.strip()}",
+        )
+        return self.users.get(target.user_id) or target
+
+    def reactivate_user(self, admin: User, user_id: str) -> User:
+        """恢复已注销的账号，使其可以重新登录。"""
+        self._require_admin(admin)
+        target = self.users.get(user_id)
+        if target is None:
+            raise NotFoundError("账号不存在")
+        if target.is_active:
+            raise ValidationError("该账号处于正常状态")
+        self.users.set_active(target.user_id, True)
+        self.audit.log(admin, target.account, "恢复账号", "成功", "")
+        self.notifications.notify(
+            target.user_id,
+            "账号已恢复",
+            f"你的账号「{target.account}」已恢复，可以重新登录。",
+        )
+        return self.users.get(target.user_id) or target
 
     @staticmethod
     def _require_admin(admin: User) -> None:

@@ -31,8 +31,9 @@ class UserRepository:
     def add(self, user: User) -> None:
         self.db.execute(
             """
-            INSERT INTO users(user_id, account, name, phone, role, password_hash, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO users(user_id, account, name, phone, role, password_hash,
+                              created_at, is_active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 user.user_id,
@@ -42,8 +43,45 @@ class UserRepository:
                 user.role.value,
                 user.password_hash,
                 datetime_text(user.created_at),
+                int(user.is_active),
             ),
         )
+
+    def list_users(
+        self,
+        keyword: str = "",
+        role: UserRole | None = None,
+    ) -> list[User]:
+        """按关键词与角色列出账号，供平台管理员管理。"""
+        clauses: list[str] = []
+        params: list[object] = []
+        if role is not None:
+            clauses.append("role = ?")
+            params.append(role.value)
+        if keyword:
+            clauses.append(
+                "(account LIKE ? OR name LIKE ? OR phone LIKE ?)"
+            )
+            like = f"%{keyword}%"
+            params.extend([like, like, like])
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        rows = self.db.query_all(
+            f"SELECT * FROM users {where} ORDER BY role, account", params
+        )
+        return [row_to_user(row) for row in rows]
+
+    def set_active(self, user_id: str, active: bool) -> None:
+        self.db.execute(
+            "UPDATE users SET is_active = ? WHERE user_id = ?",
+            (int(active), user_id),
+        )
+
+    def count_active_admins(self) -> int:
+        value = self.db.scalar(
+            "SELECT COUNT(*) FROM users WHERE role = ? AND is_active = 1",
+            (UserRole.ADMIN.value,),
+        )
+        return int(value or 0)
 
     def update_password(self, user_id: str, password_hash: str) -> None:
         self.db.execute(

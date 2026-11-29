@@ -41,6 +41,7 @@ class Database:
         self._connection.executescript(SCHEMA_SQL)
         self._ensure_column("stores", "area_name", "TEXT NOT NULL DEFAULT ''")
         self._ensure_column("dishes", "image_url", "TEXT NOT NULL DEFAULT ''")
+        self._ensure_column("users", "is_active", "INTEGER NOT NULL DEFAULT 1")
 
     def _ensure_column(self, table: str, column: str, definition: str) -> None:
         """旧库没有该列时补上，避免升级后无法读写。"""

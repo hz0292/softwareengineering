@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS users (
     phone         TEXT NOT NULL,
     role          TEXT NOT NULL,
     password_hash TEXT NOT NULL,
-    created_at    TEXT NOT NULL
+    created_at    TEXT NOT NULL,
+    is_active     INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS account_requests (

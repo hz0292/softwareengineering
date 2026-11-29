@@ -45,6 +45,7 @@ class User:
     role: UserRole
     password_hash: str = ""
     created_at: datetime = field(default_factory=now)
+    is_active: bool = True
 
     @property
     def display_name(self) -> str:

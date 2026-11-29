@@ -134,7 +134,9 @@ class ServiceContainer:
         delivery = DeliveryService(
             db, tasks, orders, stores, users, regions, order, audit, notice
         )
-        admin = AdminService(stores, dishes, orders, users, logs_repo, audit, notice)
+        admin = AdminService(
+            stores, dishes, orders, users, tasks, logs_repo, audit, notice
+        )
         stats = StatsService(orders, refunds)
         registration = RegistrationService(
             db, users, stores, categories, account_requests, audit, notice
