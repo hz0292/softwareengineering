@@ -1035,12 +1035,18 @@ async function loadCustomerOrders() {
 /* 商家 - 店铺                                                         */
 /* ------------------------------------------------------------------ */
 
+async function refreshMerchantStores() {
+  const currentId = state.merchantStore ? state.merchantStore.store_id : '';
+  state.merchantStores = await rpc('catalog', 'merchant_stores', [state.user.user_id]);
+  state.merchantStore = state.merchantStores.find((item) => item.store_id === currentId)
+    || state.merchantStores[0]
+    || null;
+  return state.merchantStores;
+}
+
 async function ensureMerchantStores() {
   if (!state.merchantStores.length) {
-    state.merchantStores = await rpc('catalog', 'merchant_stores', [state.user.user_id]);
-  }
-  if (!state.merchantStore || !state.merchantStores.some((item) => item.store_id === state.merchantStore.store_id)) {
-    state.merchantStore = state.merchantStores[0] || null;
+    await refreshMerchantStores();
   }
   return state.merchantStores;
 }
@@ -1073,6 +1079,7 @@ async function refreshStoreSwitcher() {
 }
 
 async function loadMerchantStore() {
+  await refreshMerchantStores();
   const store = await ensureMerchantStore();
   const ranges = await rpc('catalog', 'list_ranges', [store.store_id]);
   const statusOptions = ['营业中', '暂停营业', '已关店']
@@ -1969,6 +1976,7 @@ const FORMS = {
     ]);
     toast('店铺档案已保存', 'success');
     await loadMerchantStore();
+    await refreshStoreSwitcher();
   },
   'store-status': async (form, node) => {
     await rpc('catalog', 'set_business_status', [USER, node.dataset.store, enumArg('BusinessStatus', String(form.get('status') || '营业中'))]);
