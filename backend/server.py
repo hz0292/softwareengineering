@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import mimetypes
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +23,12 @@ from backend.services.container import ServiceContainer
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_WEB_ROOT = PROJECT_ROOT / "frontend" / "web"
+
+# 单个 JSON 请求体的上限（1 MiB）。业务请求普遍只有几百字节到几 KB，
+# 设置上限可以避免超大请求耗尽内存或让 SQL/正则处理陷入长耗时。
+MAX_BODY_BYTES = 1024 * 1024
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class _HttpServer(ThreadingHTTPServer):
@@ -88,15 +95,29 @@ class _RequestHandler(BaseHTTPRequestHandler):
                 400,
                 {"error": "请求体不是合法 JSON", "type": "ValidationError"},
             )
-        except Exception as error:  # pragma: no cover - 防御性兜底
+        except Exception:  # pragma: no cover - 防御性兜底
+            # 只把通用提示返回给客户端，异常细节写入服务端日志
+            _LOGGER.exception("处理请求 %s 时发生未处理异常", self.path)
             self._write_json(
                 500,
-                {"error": f"服务器内部错误：{error}", "type": "ServerError"},
+                {"error": "服务器内部错误，请稍后重试", "type": "ServerError"},
             )
 
     def _read_json(self) -> dict[str, Any]:
-        length = int(self.headers.get("Content-Length", "0") or 0)
-        if length <= 0:
+        raw_length = self.headers.get("Content-Length", "0") or "0"
+        try:
+            length = int(raw_length)
+        except ValueError as exc:
+            self.close_connection = True
+            raise ApiError(400, "ValidationError", "Content-Length 不合法") from exc
+        if length < 0:
+            self.close_connection = True
+            raise ApiError(400, "ValidationError", "Content-Length 不合法")
+        if length > MAX_BODY_BYTES:
+            # 不再读取超大请求体，直接结束连接，避免占用内存和带宽
+            self.close_connection = True
+            raise ApiError(413, "ValidationError", "请求体过大")
+        if length == 0:
             return {}
         raw = self.rfile.read(length)
         data = json.loads(raw.decode("utf-8"))

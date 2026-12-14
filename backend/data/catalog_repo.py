@@ -10,6 +10,7 @@ from backend.data.mappers import (
     row_to_dish,
     row_to_store,
 )
+from backend.data.search import like_pattern
 from shared.domain.enums import BusinessStatus, ShelfStatus
 from shared.domain.models import Category, DeliveryRange, Dish, Store, now
 
@@ -42,7 +43,7 @@ class StoreRepository:
         params: list[object] = []
         if keyword:
             clauses.append("(name LIKE ? OR address LIKE ?)")
-            params.extend([f"%{keyword}%", f"%{keyword}%"])
+            params.extend([like_pattern(keyword), like_pattern(keyword)])
         if status is not None:
             clauses.append("status = ?")
             params.append(status.value)
@@ -258,7 +259,7 @@ class DishRepository:
             params.append(store_id)
         if keyword:
             clauses.append("(d.name LIKE ? OR s.name LIKE ? OR c.name LIKE ?)")
-            like = f"%{keyword}%"
+            like = like_pattern(keyword)
             params.extend([like, like, like])
         if category_id:
             clauses.append("d.category_id = ?")
@@ -287,7 +288,7 @@ class DishRepository:
         params: list[object] = [store_id]
         if keyword:
             clauses.append("(d.name LIKE ? OR c.name LIKE ?)")
-            like = f"%{keyword}%"
+            like = like_pattern(keyword)
             params.extend([like, like])
         if category_id:
             clauses.append("d.category_id = ?")

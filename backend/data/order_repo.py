@@ -11,6 +11,7 @@ from backend.data.mappers import (
     row_to_refund,
     row_to_status_change,
 )
+from backend.data.search import like_pattern
 from shared.domain.enums import OrderStatus, PaymentStatus, RefundStatus
 from shared.domain.models import (
     DishRanking,
@@ -128,7 +129,7 @@ class OrderRepository:
         params: list[object] = [customer_id]
         if keyword:
             clauses.append("(o.order_no LIKE ? OR s.name LIKE ?)")
-            like = f"%{keyword}%"
+            like = like_pattern(keyword)
             params.extend([like, like])
         if status is not None:
             clauses.append("o.status = ?")
@@ -156,7 +157,7 @@ class OrderRepository:
             params.append(status.value)
         if keyword:
             clauses.append("(o.order_no LIKE ? OR o.contact_snapshot LIKE ?)")
-            like = f"%{keyword}%"
+            like = like_pattern(keyword)
             params.extend([like, like])
         rows = self.db.query_all(
             f"{_ORDER_SELECT} WHERE {' AND '.join(clauses)} ORDER BY o.created_at DESC",
@@ -179,7 +180,7 @@ class OrderRepository:
             clauses.append(
                 "(o.order_no LIKE ? OR s.name LIKE ? OR u.name LIKE ? OR o.contact_snapshot LIKE ?)"
             )
-            like = f"%{keyword}%"
+            like = like_pattern(keyword)
             params.extend([like, like, like, like])
         if status is not None:
             clauses.append("o.status = ?")

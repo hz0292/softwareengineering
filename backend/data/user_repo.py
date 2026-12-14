@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from backend.data.database import Database
 from backend.data.mappers import datetime_text, row_to_address, row_to_user
+from backend.data.search import like_pattern
 from shared.domain.enums import UserRole
 from shared.domain.models import Address, User
 
@@ -62,7 +63,7 @@ class UserRepository:
             clauses.append(
                 "(account LIKE ? OR name LIKE ? OR phone LIKE ?)"
             )
-            like = f"%{keyword}%"
+            like = like_pattern(keyword)
             params.extend([like, like, like])
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         rows = self.db.query_all(

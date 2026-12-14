@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from backend.data.database import Database
 from backend.data.mappers import datetime_text, row_to_log, row_to_notification
+from backend.data.search import like_pattern
 from shared.domain.models import NotificationRecord, OperationLog
 
 
@@ -84,7 +85,7 @@ class OperationLogRepository:
         params: list[object] = []
         if keyword:
             clauses.append("(target LIKE ? OR action LIKE ? OR operator_name LIKE ? OR reason LIKE ?)")
-            like = f"%{keyword}%"
+            like = like_pattern(keyword)
             params.extend([like, like, like, like])
         if date_from:
             clauses.append("operated_at >= ?")

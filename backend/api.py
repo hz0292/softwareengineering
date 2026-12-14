@@ -7,8 +7,10 @@
 from __future__ import annotations
 
 import inspect
+import logging
 import secrets
 import threading
+import time
 from typing import Any
 
 from backend.services.container import ServiceContainer
@@ -27,6 +29,11 @@ from shared.domain.models import User
 from shared.wire import decode, encode
 
 AUTH_USER = object()
+
+# 登录令牌有效期：超过该秒数后必须重新登录，避免令牌永久有效。
+SESSION_TTL_SECONDS = 12 * 60 * 60
+
+_LOGGER = logging.getLogger(__name__)
 
 _SERVICES = (
     "auth",
@@ -179,7 +186,8 @@ class RpcRouter:
 
     def __init__(self, container: ServiceContainer) -> None:
         self.container = container
-        self._tokens: dict[str, str] = {}
+        # 令牌 -> (用户 ID, 签发时间)；签发时间使用单调时钟，避免系统时间回拨
+        self._tokens: dict[str, tuple[str, float]] = {}
         self._lock = threading.Lock()
         self._services = {name: getattr(container, name) for name in _SERVICES}
         self._repositories = {name: getattr(container, name) for name in _REPOSITORIES}
@@ -259,11 +267,11 @@ class RpcRouter:
 
     def _issue_token(self, user: User) -> str:
         """调用方需持有 ``self._lock``；同一账号只保留最新一次登录的会话。"""
-        for token, user_id in list(self._tokens.items()):
+        for token, (user_id, _issued_at) in list(self._tokens.items()):
             if user_id == user.user_id:
                 self._tokens.pop(token, None)
         token = secrets.token_urlsafe(32)
-        self._tokens[token] = user.user_id
+        self._tokens[token] = (user.user_id, time.monotonic())
         return token
 
     def _logout(self, headers: dict[str, str]) -> None:
@@ -278,9 +286,13 @@ class RpcRouter:
         if not token:
             raise ApiError(401, "AuthenticationError", "请先登录")
         with self._lock:
-            user_id = self._tokens.get(token)
-            if user_id is None:
+            entry = self._tokens.get(token)
+            if entry is None:
                 raise ApiError(401, "AuthenticationError", "登录状态已失效，请重新登录")
+            user_id, issued_at = entry
+            if time.monotonic() - issued_at > SESSION_TTL_SECONDS:
+                self._tokens.pop(token, None)
+                raise ApiError(401, "AuthenticationError", "登录已过期，请重新登录")
             user = self.container.users.get(user_id)
         if user is None:
             raise ApiError(401, "AuthenticationError", "登录账号不存在")
@@ -306,8 +318,15 @@ class RpcRouter:
         if not callable(method):
             raise ApiError(404, "NotFoundError", "未知方法")
         self._check_role(service_name, method_name, user)
-        args = _decode_value(payload.get("args", []), user)
-        kwargs = _decode_value(payload.get("kwargs", {}), user)
+        raw_args = payload.get("args", [])
+        raw_kwargs = payload.get("kwargs", {})
+        if not isinstance(raw_args, list) or not isinstance(raw_kwargs, dict):
+            raise ApiError(400, "ValidationError", "参数格式不正确")
+        try:
+            args = _decode_value(raw_args, user)
+            kwargs = _decode_value(raw_kwargs, user)
+        except DomainError as exc:
+            raise _api_error(exc) from exc
         args, kwargs = self._inject_identity(method, args, kwargs, user)
         try:
             with self._lock:
@@ -315,7 +334,9 @@ class RpcRouter:
         except DomainError as exc:
             raise _api_error(exc) from exc
         except Exception as exc:  # pragma: no cover - 防御性兜底
-            raise ApiError(500, "ServerError", f"服务器内部错误：{exc}") from exc
+            # 内部异常只写服务端日志，响应体不暴露堆栈或数据库细节
+            _LOGGER.exception("调用 %s.%s 时发生未处理异常", service_name, method_name)
+            raise ApiError(500, "ServerError", "服务器内部错误，请稍后重试") from exc
         return {"result": encode(result)}
 
     def _check_role(self, service_name: str, method_name: str, user: User) -> None:

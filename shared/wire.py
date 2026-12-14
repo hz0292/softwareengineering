@@ -13,6 +13,7 @@ from typing import Any
 
 from shared.domain import enums, models
 from shared.domain import money as money_module
+from shared.domain.exceptions import ValidationError
 
 TYPE_REGISTRY: dict[str, type[Any]] = {}
 for _module in (models, money_module):
@@ -56,28 +57,57 @@ def encode(value: Any) -> Any:
 
 
 def decode(value: Any) -> Any:
-    """把 ``encode`` 生成的 JSON 结构还原为领域对象。"""
+    """把 ``encode`` 生成的 JSON 结构还原为领域对象。
+
+    客户端传来的数据不可信：类型标记未知、时间格式非法、枚举取值越界、
+    对象字段与 dataclass 不匹配等情况统一抛出 :class:`ValidationError`，
+    由接口层转换为 400，而不是让 ``ValueError``/``TypeError`` 冒泡成 500。
+    """
     if isinstance(value, list):
         return [decode(item) for item in value]
     if not isinstance(value, dict):
         return value
     if "__type__" in value:
         type_name = value["__type__"]
+        if not isinstance(type_name, str):
+            raise ValidationError("对象类型标记必须是字符串")
         target = TYPE_REGISTRY.get(type_name)
         if target is None:
-            raise ValueError(f"未知对象类型：{type_name}")
+            raise ValidationError(f"未知对象类型：{type_name}")
         payload = {key: decode(item) for key, item in value.items() if key != "__type__"}
-        return target(**payload)
+        try:
+            return target(**payload)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError(
+                f"对象 {type_name} 的字段与协议不匹配"
+            ) from exc
     if "__enum__" in value:
         enum_name = value["__enum__"]
+        if not isinstance(enum_name, str):
+            raise ValidationError("枚举类型标记必须是字符串")
         target_enum = ENUM_REGISTRY.get(enum_name)
         if target_enum is None:
-            raise ValueError(f"未知枚举类型：{enum_name}")
-        return target_enum(value["value"])
+            raise ValidationError(f"未知枚举类型：{enum_name}")
+        try:
+            return target_enum(value.get("value"))
+        except ValueError as exc:
+            raise ValidationError(f"枚举 {enum_name} 的取值不合法") from exc
     if "__datetime__" in value:
-        return datetime.fromisoformat(value["__datetime__"])
+        raw = value["__datetime__"]
+        if not isinstance(raw, str):
+            raise ValidationError("时间标记必须是字符串")
+        try:
+            return datetime.fromisoformat(raw)
+        except ValueError as exc:
+            raise ValidationError("时间格式不合法，应为 ISO 8601") from exc
     if "__map__" in value:
-        return {decode(key): decode(item) for key, item in value["__map__"]}
+        pairs = value["__map__"]
+        if not isinstance(pairs, list):
+            raise ValidationError("映射标记必须是键值对列表")
+        try:
+            return {decode(key): decode(item) for key, item in pairs}
+        except (TypeError, ValueError) as exc:
+            raise ValidationError("映射键值对格式不合法") from exc
     return {key: decode(item) for key, item in value.items()}
 
 
